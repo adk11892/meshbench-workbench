@@ -10,7 +10,7 @@ const nodeShims: Plugin = {
   },
   load(id: string) {
     if (id === '\0os') return 'export const hostname = () => "meshbench"; export default { hostname };';
-    if (id === '\0path') return 'export const normalize = (p: string) => p; export default { normalize };';
+    if (id === '\0path') return 'export const normalize = (p) => p; export default { normalize };';
     if (id === '\0util') return 'export const formatWithOptions = () => ""; export const types = {}; export default { formatWithOptions, types };';
   }
 };
