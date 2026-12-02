@@ -1,28 +1,44 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MeshBench // nRF52840 Node Workbench</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    /><script>
-  window.global = window;
-  window.process = { env: {}, version: '', browser: true, nextTick: (fn) => setTimeout(fn, 0) };
-  window.Buffer = window.Buffer || {
-    isBuffer: () => false,
-    from: (data) => new Uint8Array(typeof data === 'string' ? new TextEncoder().encode(data) : data)
-  };
-  window.addEventListener('error', (e) => {
-    document.body.innerHTML = '<pre style="color:#ff6b6b;padding:20px;white-space:pre-wrap;font-family:monospace;">' + (e.error?.stack || e.message) + '</pre>';
-  });
-</script>
-
+    <title>MeshBench | nRF52840 LoRa Workbench</title>
+    <script>
+      window.global = window;
+      window.process = {
+        env: {},
+        version: 'v20.0.0',
+        platform: 'browser',
+        arch: 'x64',
+        pid: 1,
+        argv: [],
+        browser: true,
+        cwd: () => '/',
+        nextTick: (fn) => setTimeout(fn, 0),
+        stdout: { write: () => {} },
+        stderr: { write: () => {} }
+      };
+      window.Buffer = window.Buffer || {
+        isBuffer: () => false,
+        from: (data) =>
+          new Uint8Array(
+            typeof data === 'string' ? new TextEncoder().encode(data) : data
+          ),
+        alloc: (size) => new Uint8Array(size)
+      };
+      window.addEventListener('error', (e) => {
+        const root = document.getElementById('root');
+        if (root && !root.innerHTML.trim()) {
+          document.body.innerHTML =
+            '<pre style="color:#ff6b6b;background:#0a0f18;padding:20px;white-space:pre-wrap;font-family:monospace;">' +
+            (e.error?.stack || e.message) +
+            '</pre>';
+        }
+      });
+    </script>
   </head>
-  <body class="bg-[#080c12] text-slate-200 antialiased selection:bg-cyan-500/30">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
