@@ -245,6 +245,10 @@
                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                 <span>Poll Now</span>
               </button>
+              <button id="btn-trace-all" class="px-3 py-1.5 rounded-xl bg-cockpit-cyan/15 hover:bg-cockpit-cyan/25 border border-cockpit-cyan/40 text-xs font-semibold text-cockpit-cyan flex items-center gap-1.5 transition whitespace-nowrap">
+                <i data-lucide="route" class="w-3.5 h-3.5"></i>
+                <span>Trace &gt;30mi</span>
+              </button>
             </div>
           </div>
 
@@ -252,7 +256,8 @@
           <div class="px-4 sm:px-5 py-3 border-b border-white/[0.06] bg-black/20 flex flex-wrap items-center gap-2.5 justify-between">
             <div class="relative flex-1 min-w-[160px]">
               <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
-              <input id="node-search" type="text" placeholder="Filter name, ID, or town..." class="w-full bg-black/40 border border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
+              <input id="node-search" type="text" placeholder="Search current &amp; past nodes (name, ID, town, LoRa/MQTT)..." class="w-full bg-black/40 border border-white/[0.08] rounded-xl pl-8 pr-8 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
+              <button id="btn-clear-search" aria-label="Clear search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1">✕</button>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <div class="flex items-center bg-black/40 p-0.5 rounded-xl border border-white/[0.07]">
@@ -655,6 +660,10 @@
           <span class="text-slate-400">Battery / Power</span>
           <span id="modal-battery" class="font-mono text-cockpit-emerald"></span>
         </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Transport</span>
+          <span id="modal-transport" class="font-mono text-cockpit-emerald">LoRa</span>
+        </div>
       </div>
 
       <div id="modal-traceroute-box" class="hidden bg-cockpit-emerald/10 rounded-2xl p-3 border border-cockpit-emerald/30 text-xs font-mono text-cockpit-emerald"></div>
@@ -930,7 +939,10 @@
                   <div class="text-[10px] font-mono text-slate-500 truncate">${node.id} • ${node.battery}</div>
                 </div>
               </div>
-              ${hopBadgeHTML(node.hops)}
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold ${node.viaMqtt ? 'bg-cockpit-amber/15 text-cockpit-amber' : 'bg-white/[0.06] text-slate-300'}">${node.viaMqtt ? 'MQTT' : 'LoRa'}</span>
+                ${hopBadgeHTML(node.hops)}
+              </div>
             </div>
 
             <div class="flex items-center justify-between gap-2 bg-white/[0.025] rounded-xl px-3 py-2 border border-white/[0.05]">
@@ -955,17 +967,18 @@
 
       function renderNodesLists(flashIds = new Set()) {
         const q = searchQuery.trim().toLowerCase();
-        let activeList = meshNodes.filter(n => n.active);
-        const offlineList = meshNodes.filter(n => !n.active);
+        const matchesNode = n => {
+          if (hopFilter === '0' && n.hops !== 0) return false;
+          if (hopFilter === '1+' && n.hops < 1) return false;
+          if (!q) return true;
+          const transportStr = n.viaMqtt ? 'mqtt' : 'lora';
+          return n.name.toLowerCase().includes(q) || n.short.toLowerCase().includes(q) ||
+            n.id.toLowerCase().includes(q) || n.place.toLowerCase().includes(q) ||
+            n.hw.toLowerCase().includes(q) || transportStr.includes(q);
+        };
 
-        if (hopFilter === '0') activeList = activeList.filter(n => n.hops === 0);
-        if (hopFilter === '1+') activeList = activeList.filter(n => n.hops >= 1);
-        if (q) {
-          activeList = activeList.filter(n =>
-            n.name.toLowerCase().includes(q) || n.short.toLowerCase().includes(q) ||
-            n.id.toLowerCase().includes(q) || n.place.toLowerCase().includes(q)
-          );
-        }
+        let activeList = meshNodes.filter(n => n.active).filter(matchesNode);
+        let offlineList = meshNodes.filter(n => !n.active).filter(matchesNode);
 
         if (sortMode === 'signal') activeList.sort((a, b) => ((b.rssi ?? -100) + b.snr) - ((a.rssi ?? -100) + a.snr));
         if (sortMode === 'hops') activeList.sort((a, b) => a.hops - b.hops || ((b.rssi ?? -100) - (a.rssi ?? -100)));
@@ -977,11 +990,14 @@
           ? `<div class="col-span-full p-8 text-center text-xs text-slate-400">No currently seen nodes match your filter.</div>`
           : activeList.map(n => nodeCardHTML(n, flashIds.has(n.id))).join('');
 
+        const showOffline = offlineExpanded || q.length > 0;
         document.getElementById('offline-count-badge').textContent = offlineList.length;
         const offEl = document.getElementById('offline-nodes-list');
-        offEl.innerHTML = offlineList.map(n => nodeCardHTML(n, false)).join('');
-        offEl.classList.toggle('hidden', !offlineExpanded);
-        document.getElementById('offline-chevron').style.transform = offlineExpanded ? 'rotate(180deg)' : 'rotate(0deg)';
+        offEl.innerHTML = offlineList.length === 0
+          ? `<div class="col-span-full p-4 text-center text-xs text-slate-500">No previously seen nodes match.</div>`
+          : offlineList.map(n => nodeCardHTML(n, false)).join('');
+        offEl.classList.toggle('hidden', !showOffline);
+        document.getElementById('offline-chevron').style.transform = showOffline ? 'rotate(180deg)' : 'rotate(0deg)';
 
         document.querySelectorAll('.node-row').forEach(row => {
           row.addEventListener('click', () => openNodeModal(row.dataset.nodeId));
@@ -1086,6 +1102,8 @@
             const snrF = nf.find(x => x.fieldNum === 4 && x.f32 !== undefined);
             const heardF = nf.find(x => x.fieldNum === 5);
             const metricsF = nf.find(x => x.fieldNum === 6 && x.bytes);
+            const mqttF = nf.find(x => x.fieldNum === 8);
+            const viaMqtt = !!(mqttF && mqttF.val === 1);
             const hopsF = nf.find(x => x.fieldNum === 9);
             const snr = snrF ? Number(snrF.f32.toFixed(1)) : 0;
             const hops = hopsF ? hopsF.val : 0;
@@ -1120,12 +1138,12 @@
               if (existing) {
                 existing.name = name; existing.short = short; existing.snr = snr;
                 existing.hops = hops; existing.lastHeardSec = ageSec; existing.active = ageSec < 1800;
-                existing.battery = batteryStr;
+                existing.viaMqtt = viaMqtt; existing.battery = batteryStr;
                 if (hasGps) { existing.lat = lat; existing.lng = lng; existing.place = `${lat.toFixed(4)}, ${lng.toFixed(4)}`; }
               } else {
                 meshNodes.unshift({
                   id: nodeId, short, name, hw, color: hops === 0 ? '#34d399' : (hops === 1 ? '#22d3ee' : '#a78bfa'),
-                  hops, rssi: null, snr, lastHeardSec: ageSec, active: ageSec < 1800,
+                  hops, viaMqtt, rssi: null, snr, lastHeardSec: ageSec, active: ageSec < 1800,
                   place: hasGps ? `${lat.toFixed(4)}, ${lng.toFixed(4)}` : 'No GPS fix',
                   lat, lng, battery: batteryStr
                 });
@@ -1160,6 +1178,16 @@
               const df = decodeProtoFields(decodedF.bytes);
               const portF = df.find(x => x.fieldNum === 1);
               const payloadF = df.find(x => x.fieldNum === 2 && x.bytes);
+              if (portF && portF.val === 70 && payloadF) {
+                const rd = decodeProtoFields(payloadF.bytes);
+                const routeIds = rd.filter(x => x.fieldNum === 1).map(x => '!' + (x.u32 || x.val || 0).toString(16).padStart(8, '0'));
+                const who = sender ? `${sender.name} (${sender.short})` : (senderId || 'Node');
+                const pathStr = routeIds.length > 0 ? routeIds.join(' → ') : 'Direct';
+                logTraffic('RX', 'TRACEROUTE', who, `Path: ${pathStr}`, sigMeta);
+                appendMeshLog('RX', who, `Traceroute reply: ${pathStr}`, sigMeta, {
+                  nodeId: senderId || '', channel: 'Traceroute', transport: 'BLE', signal: sigMeta || 'OK', status: 'Trace Reply'
+                });
+              }
               if (portF && portF.val === 1 && payloadF) {
                 const msgText = textDec.decode(payloadF.bytes);
                 const who = sender ? `${sender.name} (${sender.short})` : (senderId || 'Mesh Node');
@@ -1544,6 +1572,11 @@
         document.getElementById('modal-place').textContent = node.place;
         document.getElementById('modal-coords').textContent = (node.lat != null && node.lng != null) ? `${node.lat.toFixed(4)}, ${node.lng.toFixed(4)}` : 'No GPS fix';
         document.getElementById('modal-battery').textContent = node.battery;
+        const trEl = document.getElementById('modal-transport');
+        if (trEl) {
+          trEl.textContent = node.viaMqtt ? 'MQTT' : 'LoRa';
+          trEl.className = node.viaMqtt ? 'font-mono text-cockpit-amber' : 'font-mono text-cockpit-emerald';
+        }
         document.getElementById('modal-traceroute-box').classList.add('hidden');
 
         const modal = document.getElementById('node-modal');
@@ -1697,7 +1730,84 @@
         sendMeshMessage(input.value, node);
         input.value = '';
       });
-      document.getElementById('node-search').addEventListener('input', e => { searchQuery = e.target.value; renderNodesLists(); });
+      document.getElementById('node-search').addEventListener('input', e => {
+        searchQuery = e.target.value;
+        document.getElementById('btn-clear-search').classList.toggle('hidden', !searchQuery);
+        renderNodesLists();
+      });
+      document.getElementById('btn-clear-search').addEventListener('click', () => {
+        searchQuery = '';
+        document.getElementById('node-search').value = '';
+        document.getElementById('btn-clear-search').classList.add('hidden');
+        renderNodesLists();
+      });
+
+      function encodeTracerouteToRadio(destNum) {
+        const data = [0x08, 0x46, 0x12, 0x00, 0x28, 0x01]; // portnum=70 (TRACEROUTE_APP), payload="", want_response=true
+        const pkt = [];
+        pkt.push(0x15); writeFixed32(pkt, destNum);
+        pkt.push(0x22); writeVarint(pkt, data.length); for (const b of data) pkt.push(b);
+        const pktId = Math.floor(Math.random() * 0x7fffffff) + 1;
+        pkt.push(0x35); writeFixed32(pkt, pktId);
+        pkt.push(0x48, 0x03, 0x50, 0x01);
+        const toRadio = [0x0a]; writeVarint(toRadio, pkt.length);
+        for (const b of pkt) toRadio.push(b);
+        return new Uint8Array(toRadio);
+      }
+
+      let traceAllTimer = null;
+      let traceAllRunning = false;
+      document.getElementById('btn-trace-all').addEventListener('click', () => {
+        const btn = document.getElementById('btn-trace-all');
+        if (traceAllRunning) {
+          clearInterval(traceAllTimer);
+          traceAllRunning = false;
+          btn.innerHTML = `<i data-lucide="route" class="w-3.5 h-3.5"></i><span>Trace &gt;30mi</span>`;
+          if (window.lucide) window.lucide.createIcons();
+          showToast('Traceroute sweep stopped');
+          return;
+        }
+        const rLocal = localRadios[activeRadioIndex];
+        const targets = meshNodes.filter(n => {
+          if (rLocal.lat == null || rLocal.lng == null || n.lat == null || n.lng == null) return false;
+          return Number(haversineMiles(rLocal.lat, rLocal.lng, n.lat, n.lng)) > 30;
+        });
+        if (targets.length === 0) {
+          showToast('No nodes over 30 miles away (or GPS fix needed).');
+          return;
+        }
+        traceAllRunning = true;
+        let idx = 0;
+
+        const stepTrace = async () => {
+          if (!traceAllRunning || idx >= targets.length) {
+            clearInterval(traceAllTimer);
+            traceAllRunning = false;
+            btn.innerHTML = `<i data-lucide="route" class="w-3.5 h-3.5"></i><span>Trace &gt;30mi</span>`;
+            if (window.lucide) window.lucide.createIcons();
+            showToast('Completed traceroute sweep');
+            return;
+          }
+          const t = targets[idx++];
+          btn.innerHTML = `<i data-lucide="loader" class="w-3.5 h-3.5 animate-spin"></i><span>${idx}/${targets.length}</span>`;
+          if (window.lucide) window.lucide.createIcons();
+          txCount += 1;
+          if (bleConnected && bleChars.toRadio) {
+            try {
+              const frame = encodeTracerouteToRadio(parseInt(t.id.replace('!', ''), 16) >>> 0);
+              if (bleChars.toRadio.writeValueWithResponse) await bleChars.toRadio.writeValueWithResponse(frame);
+              else await bleChars.toRadio.writeValue(frame);
+              logTraffic('TX', 'TRACEROUTE', localRadios[activeRadioIndex].short, `Trace → ${t.short}`, 'BLE');
+            } catch (e) {}
+          } else {
+            const pathStr = t.hops === 0 ? `${localRadios[activeRadioIndex].short} → ${t.short}` : `${localRadios[activeRadioIndex].short} → Relay → ${t.short}`;
+            logTraffic('RX', 'TRACEROUTE', t.short, pathStr, `SNR ${t.snr.toFixed(1)} dB`);
+          }
+        };
+
+        stepTrace();
+        traceAllTimer = setInterval(stepTrace, 3500);
+      });
 
       document.querySelectorAll('.hop-filter-btn').forEach(btn => {
         btn.addEventListener('click', () => { hopFilter = btn.dataset.hopFilter; updateFilterButtons(); renderNodesLists(); });
