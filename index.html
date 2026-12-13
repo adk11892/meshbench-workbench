@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MeshBench Workbench — Meshtastic Node &amp; RF Monitor</title>
+  <title>MeshBench — RF Telemetry &amp; Mesh Cockpit</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -15,17 +15,16 @@
       theme: {
         extend: {
           colors: {
-            mesh: {
-              bg: '#0b1116',
-              surface: '#131c24',
-              elevated: '#1a2631',
-              border: '#253545',
-              green: '#67ea94',
-              greenDim: '#22c55e',
-              cyan: '#38bdf8',
-              amber: '#f59e0b',
-              red: '#ef4444',
-              purple: '#a78bfa'
+            cockpit: {
+              bg: '#08090c',
+              panel: '#0f1218',
+              tile: '#141922',
+              line: '#1f2633',
+              emerald: '#34d399',
+              cyan: '#22d3ee',
+              amber: '#fbbf24',
+              rose: '#fb7185',
+              violet: '#a78bfa'
             }
           },
           fontFamily: {
@@ -38,257 +37,274 @@
   </script>
   <style>
     body {
-      background-color: #0b1116;
-      color: #e2e8f0;
+      background-color: #08090c;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: #f1f5f9;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
+    .bento {
+      background: linear-gradient(180deg, rgba(19, 24, 33, 0.94) 0%, rgba(13, 16, 23, 0.96) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    @keyframes pollPulse {
+    @keyframes pulseBeacon {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(1.25); }
+      50% { opacity: 0.35; transform: scale(1.35); }
     }
-    .poll-dot {
-      animation: pollPulse 1.6s ease-in-out infinite;
+    .beacon { animation: pulseBeacon 1.6s ease-in-out infinite; }
+    @keyframes cardPing {
+      0% { border-color: rgba(52, 211, 153, 0.75); box-shadow: 0 0 24px -6px rgba(52, 211, 153, 0.35); }
+      100% { border-color: rgba(255, 255, 255, 0.08); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.8); }
     }
-    @keyframes cardFlash {
-      0% { box-shadow: 0 0 0 1px rgba(103, 234, 148, 0.75); background-color: rgba(103, 234, 148, 0.08); }
-      100% { box-shadow: 0 0 0 1px rgba(37, 53, 69, 1); background-color: #131c24; }
-    }
-    .flash-update {
-      animation: cardFlash 0.9s ease-out;
-    }
-    .leaflet-container {
-      background: #0b1116;
-      font-family: inherit;
-    }
+    .flash-update { animation: cardPing 1s ease-out; }
+    .leaflet-container { background: #08090c; font-family: inherit; }
     .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-      background: #131c24;
-      color: #e2e8f0;
-      border: 1px solid #253545;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      background: #0f1218;
+      color: #f1f5f9;
+      border: 1px solid #263042;
+      border-radius: 14px;
     }
-    .leaflet-popup-close-button {
-      color: #94a3b8 !important;
-    }
+    .leaflet-popup-close-button { color: #94a3b8 !important; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-mesh-bg text-slate-100 pb-20 md:pb-6">
+<body class="min-h-screen flex flex-col pb-24 md:pb-8">
 
-  <!-- Top App Bar -->
-  <header class="sticky top-0 z-30 bg-mesh-surface/95 backdrop-blur border-b border-mesh-border">
-    <div class="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-lg bg-mesh-green/15 border border-mesh-green/40 flex items-center justify-center shrink-0">
-          <i data-lucide="radio" class="w-4 h-4 text-mesh-green"></i>
+  <!-- Minimalist Cockpit Header -->
+  <header class="sticky top-0 z-30 bg-[#08090c]/88 backdrop-blur-xl border-b border-white/[0.07]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-cockpit-emerald/10 border border-cockpit-emerald/40 flex items-center justify-center shrink-0">
+          <i data-lucide="radar" class="w-4 h-4 text-cockpit-emerald"></i>
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span class="font-bold text-sm sm:text-base tracking-tight text-white truncate">MeshBench</span>
-            <span class="hidden sm:inline-block text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-mesh-elevated text-mesh-green border border-mesh-border">Workbench</span>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-sm sm:text-base tracking-tight text-white">MESHBENCH</span>
+            <span class="text-[10px] font-mono uppercase tracking-[0.14em] px-2 py-0.5 rounded bg-cockpit-emerald/15 text-cockpit-emerald">RF COCKPIT</span>
           </div>
           <p class="text-[11px] text-slate-400 font-mono truncate" id="header-node-sub">SLR1 • US 915 MHz • LongFast</p>
         </div>
       </div>
 
-      <!-- Desktop Navigation -->
-      <nav class="hidden md:flex items-center gap-1 bg-mesh-bg p-1 rounded-xl border border-mesh-border" aria-label="Primary">
-        <button data-tab="nodes" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
-          <i data-lucide="network" class="w-3.5 h-3.5"></i> Nodes
+      <!-- Desktop Mode Switcher -->
+      <nav class="hidden md:flex items-center gap-1 bg-white/[0.03] p-1 rounded-xl border border-white/[0.07]" aria-label="Primary">
+        <button data-tab="nodes" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
+          <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Cockpit
         </button>
-        <button data-tab="map" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
-          <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Map
+        <button data-tab="map" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
+          <i data-lucide="map" class="w-3.5 h-3.5"></i> Mesh Map
         </button>
-        <button data-tab="signal" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
-          <i data-lucide="activity" class="w-3.5 h-3.5"></i> Signal
+        <button data-tab="signal" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
+          <i data-lucide="activity" class="w-3.5 h-3.5"></i> RF Scope
         </button>
-        <button data-tab="connect" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
-          <i data-lucide="bluetooth" class="w-3.5 h-3.5"></i> Connect
+        <button data-tab="connect" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
+          <i data-lucide="bluetooth" class="w-3.5 h-3.5"></i> Radio Link
         </button>
       </nav>
 
-      <!-- Connection Status Pill -->
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="btn-header-connect" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-mesh-elevated hover:bg-slate-800 border border-mesh-border text-xs font-medium transition">
-          <span id="conn-dot" class="w-2 h-2 rounded-full bg-mesh-green poll-dot"></span>
-          <span id="conn-label" class="font-mono text-mesh-green">BLE • LIVE</span>
-        </button>
-      </div>
+      <button id="btn-header-connect" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-xs font-mono transition shrink-0">
+        <span id="conn-dot" class="w-2 h-2 rounded-full bg-cockpit-emerald beacon"></span>
+        <span id="conn-label" class="text-cockpit-emerald">BLE • LIVE</span>
+      </button>
+    </div>
+    <!-- Live Poll Sweep Bar -->
+    <div class="h-[2px] w-full bg-white/[0.03] overflow-hidden">
+      <div id="header-sweep-bar" class="h-full bg-gradient-to-r from-cockpit-emerald via-cockpit-cyan to-cockpit-emerald transition-all duration-1000 ease-linear" style="width: 100%"></div>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-5 pt-4 space-y-4">
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5">
 
-    <!-- ==================== TAB 1: NODES ==================== -->
-    <section id="tab-nodes" class="tab-panel space-y-4">
+    <!-- ==================== TAB 1: COCKPIT (NODES) ==================== -->
+    <section id="tab-nodes" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-      <!-- My Current Signal Strength Card -->
-      <div class="rounded-2xl bg-mesh-surface border border-mesh-border p-4 shadow-lg">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-full bg-mesh-green/15 border-2 border-mesh-green flex items-center justify-center font-mono font-bold text-sm text-mesh-green shrink-0" id="my-node-short">SLR1</div>
+      <!-- LEFT COLUMN (5 cols on desktop): Signal Arc + Hop Radar + Recent Radios -->
+      <div class="lg:col-span-5 space-y-5">
+
+        <!-- Tile 1: Radial RF Signal Instrument -->
+        <div class="bento rounded-3xl p-5">
+          <div class="flex items-center justify-between gap-2 mb-4">
             <div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <h1 class="text-sm sm:text-base font-semibold text-white" id="my-node-name">SEEED_SOLAR_NODE</h1>
-                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-mesh-green/15 text-mesh-green border border-mesh-green/30" id="my-node-id">!00011892</span>
+              <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400">Active Local Radio</div>
+              <div class="flex items-center gap-2 mt-0.5">
+                <h1 class="text-base font-bold text-white tracking-tight" id="my-node-name">SEEED_SOLAR_NODE</h1>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-300" id="my-node-id">!00011892</span>
               </div>
-              <p class="text-xs text-slate-400 mt-0.5" id="my-node-hw">SenseCAP Solar Node P1-Pro • <span class="text-mesh-green">94% (4.18V)</span></p>
+              <p class="text-[11px] text-slate-400 mt-0.5" id="my-node-hw">SenseCAP Solar Node P1-Pro • <span class="text-cockpit-emerald">94% (4.18V)</span></p>
             </div>
+            <div class="w-11 h-11 rounded-2xl bg-cockpit-emerald/15 border border-cockpit-emerald/40 flex items-center justify-center font-mono font-bold text-xs text-cockpit-emerald shrink-0" id="my-node-short">SLR1</div>
           </div>
 
-          <div class="flex items-center gap-3 ml-auto">
-            <div class="text-right">
-              <div class="text-[10px] uppercase tracking-wider text-slate-400">My Current Signal</div>
-              <div class="flex items-baseline gap-2 justify-end">
-                <span class="text-lg sm:text-xl font-bold font-mono text-white" id="my-rssi">-78 dBm</span>
-                <span class="text-xs font-mono text-mesh-green" id="my-snr">+8.5 dB</span>
+          <!-- Radial Gauge + Live Oscilloscope -->
+          <div class="grid grid-cols-12 gap-3 items-center bg-black/35 rounded-2xl p-3.5 border border-white/[0.06]">
+            <div class="col-span-5 flex flex-col items-center justify-center relative">
+              <svg viewBox="0 0 120 88" class="w-full max-w-[130px]">
+                <path d="M 16 74 A 46 46 0 1 1 104 74" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="9" stroke-linecap="round"/>
+                <path id="my-gauge-arc" d="M 16 74 A 46 46 0 1 1 104 74" fill="none" stroke="#34d399" stroke-width="9" stroke-linecap="round" stroke-dasharray="198" stroke-dashoffset="52"/>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center pt-4">
+                <span class="text-xl font-bold font-mono text-white tabular-nums leading-none" id="my-rssi">-78</span>
+                <span class="text-[10px] font-mono text-slate-400 mt-0.5">dBm</span>
+              </div>
+              <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-cockpit-emerald/15 text-cockpit-emerald -mt-1" id="my-quality-badge">GOOD</span>
+            </div>
+
+            <div class="col-span-7 space-y-2.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">SNR Margin</span>
+                <span class="font-mono font-semibold text-cockpit-emerald tabular-nums" id="my-snr">+8.5 dB</span>
+              </div>
+              <svg id="my-sparkline" viewBox="0 0 180 34" preserveAspectRatio="none" class="w-full h-9 overflow-visible"></svg>
+              <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-white/[0.06] text-center">
+                <div>
+                  <div class="text-[9px] uppercase text-slate-500">Ch Util</div>
+                  <div class="text-[11px] font-mono font-semibold text-slate-200 tabular-nums" id="my-ch-util">14.2%</div>
+                </div>
+                <div>
+                  <div class="text-[9px] uppercase text-slate-500">Air TX</div>
+                  <div class="text-[11px] font-mono font-semibold text-cockpit-cyan tabular-nums" id="my-air-util">2.1%</div>
+                </div>
+                <div>
+                  <div class="text-[9px] uppercase text-slate-500">Noise</div>
+                  <div class="text-[11px] font-mono font-semibold text-slate-300 tabular-nums" id="my-noise">-118</div>
+                </div>
               </div>
             </div>
-            <div id="my-signal-bars" class="flex items-end gap-0.5 h-6 px-2 py-1 rounded-lg bg-mesh-bg border border-mesh-border">
-              <!-- Signal bars rendered by JS -->
-            </div>
           </div>
+          <div id="my-signal-bars" class="hidden"></div>
         </div>
 
-        <!-- Telemetry Strip + Live Sparkline -->
-        <div class="mt-3.5 pt-3 border-t border-mesh-border/70 grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-center">
-          <div class="bg-mesh-bg/80 rounded-xl px-3 py-2 border border-mesh-border/60">
-            <div class="text-[10px] text-slate-400 uppercase">Channel Util</div>
-            <div class="text-sm font-mono font-semibold text-slate-100" id="my-ch-util">14.2%</div>
-          </div>
-          <div class="bg-mesh-bg/80 rounded-xl px-3 py-2 border border-mesh-border/60">
-            <div class="text-[10px] text-slate-400 uppercase">Air Util TX</div>
-            <div class="text-sm font-mono font-semibold text-mesh-cyan" id="my-air-util">2.1%</div>
-          </div>
-          <div class="bg-mesh-bg/80 rounded-xl px-3 py-2 border border-mesh-border/60">
-            <div class="text-[10px] text-slate-400 uppercase">Noise Floor</div>
-            <div class="text-sm font-mono font-semibold text-slate-200" id="my-noise">-118 dBm</div>
-          </div>
-          <div class="bg-mesh-bg/80 rounded-xl px-3 py-1.5 border border-mesh-border/60 flex flex-col justify-between h-full">
-            <div class="flex items-center justify-between text-[10px] text-slate-400 uppercase">
-              <span>RSSI Trend</span>
-              <span class="font-mono text-mesh-green" id="my-quality-badge">GOOD</span>
-            </div>
-            <svg id="my-sparkline" viewBox="0 0 120 24" class="w-full h-6 overflow-visible mt-0.5"></svg>
-          </div>
-        </div>
-      </div>
-
-      <!-- Recent Connected Nodes -->
-      <div>
-        <div class="flex items-center justify-between mb-2 px-0.5">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <i data-lucide="history" class="w-3.5 h-3.5 text-mesh-cyan"></i>
-            Recent Connected Nodes
-          </h2>
-          <span class="text-[11px] text-slate-500">Tap to switch local radio</span>
-        </div>
-        <div id="recent-connected-list" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
-          <!-- Populated by JS -->
-        </div>
-      </div>
-
-      <!-- Currently Seen Nodes (Active Polling) -->
-      <div class="rounded-2xl bg-mesh-surface border border-mesh-border overflow-hidden">
-        <div class="p-3.5 sm:p-4 border-b border-mesh-border bg-mesh-elevated/40 flex flex-wrap items-center justify-between gap-2.5">
-          <div class="flex items-center gap-2.5">
-            <span id="active-poll-dot" class="w-2.5 h-2.5 rounded-full bg-mesh-green poll-dot"></span>
+        <!-- Tile 2: Interactive Hop Constellation Radar -->
+        <div class="bento rounded-3xl p-5">
+          <div class="flex items-center justify-between mb-2">
             <div>
-              <h2 class="text-sm font-semibold text-white flex items-center gap-2">
-                Currently Seen Nodes
-                <span id="seen-count-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-mesh-green/15 text-mesh-green border border-mesh-green/30">5</span>
-              </h2>
-              <p class="text-[11px] text-slate-400 font-mono" id="poll-status-text">Polling every 5s • Next in 5s</p>
+              <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400">Live Topology</div>
+              <h2 class="text-sm font-semibold text-white">Hop Constellation</h2>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] font-mono text-slate-400">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cockpit-emerald"></span>0H</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cockpit-cyan"></span>1H</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cockpit-violet"></span>2H+</span>
             </div>
           </div>
-
-          <!-- Active Polling Controls -->
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <select id="poll-interval-select" aria-label="Poll interval" class="bg-mesh-bg border border-mesh-border text-xs font-mono text-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:border-mesh-green">
-              <option value="2000">2s poll</option>
-              <option value="5000" selected>5s poll</option>
-              <option value="10000">10s poll</option>
-            </select>
-            <button id="btn-toggle-poll" class="px-2.5 py-1.5 rounded-lg bg-mesh-bg hover:bg-slate-800 border border-mesh-border text-xs font-medium text-slate-200 flex items-center gap-1 transition">
-              <i data-lucide="pause" class="w-3.5 h-3.5 text-mesh-amber"></i>
-              <span>Pause</span>
-            </button>
-            <button id="btn-poll-now" class="px-2.5 py-1.5 rounded-lg bg-mesh-green/15 hover:bg-mesh-green/25 border border-mesh-green/40 text-xs font-medium text-mesh-green flex items-center gap-1 transition">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-              <span>Poll Now</span>
-            </button>
+          <div class="bg-black/35 rounded-2xl border border-white/[0.06] p-2 flex items-center justify-center">
+            <svg id="hop-radar-svg" viewBox="0 0 280 190" class="w-full h-44"></svg>
           </div>
         </div>
 
-        <!-- Search & Filter Bar -->
-        <div class="px-3.5 py-2.5 border-b border-mesh-border/60 bg-mesh-bg/40 flex flex-wrap items-center gap-2 justify-between">
-          <div class="relative flex-1 min-w-[160px]">
-            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-            <input id="node-search" type="text" placeholder="Filter by name, ID, or town..." class="w-full bg-mesh-bg border border-mesh-border rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-mesh-green" />
+        <!-- Tile 3: Recent Connected Hardware -->
+        <div class="bento rounded-3xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400">Recent Connected Radios</h2>
+            <span class="text-[11px] text-slate-500">Tap to switch</span>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button data-hop-filter="all" class="hop-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium border transition">All</button>
-            <button data-hop-filter="0" class="hop-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium border transition">Direct (0)</button>
-            <button data-hop-filter="1+" class="hop-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium border transition">Relayed (1+)</button>
-            <select id="node-sort-select" aria-label="Sort nodes" class="bg-mesh-bg border border-mesh-border text-[11px] text-slate-300 rounded-lg px-2 py-1 focus:outline-none focus:border-mesh-green">
-              <option value="signal">Sort: Signal</option>
-              <option value="hops">Sort: Hops</option>
-              <option value="recent">Sort: Last Heard</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Active Seen Nodes List -->
-        <div id="currently-seen-list" class="divide-y divide-mesh-border/60">
-          <!-- Populated by JS -->
+          <div id="recent-connected-list" class="space-y-2"></div>
         </div>
       </div>
 
-      <!-- Previously Seen / Offline Nodes (Separate Section) -->
-      <div class="rounded-2xl bg-mesh-surface/70 border border-mesh-border overflow-hidden">
-        <button id="btn-toggle-offline" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-mesh-elevated/30 transition">
-          <div class="flex items-center gap-2">
-            <i data-lucide="clock" class="w-4 h-4 text-slate-400"></i>
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Previously Seen / Not in Current Poll</span>
-            <span id="offline-count-badge" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-mesh-bg text-slate-400 border border-mesh-border">2</span>
+      <!-- RIGHT COLUMN (7 cols on desktop): Currently Seen (Active Polling Grid) + Previously Seen -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- Currently Seen Nodes (Active Polling) -->
+        <div class="bento rounded-3xl overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span id="active-poll-dot" class="w-2.5 h-2.5 rounded-full bg-cockpit-emerald beacon"></span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm sm:text-base font-bold text-white">Currently Seen Nodes</h2>
+                  <span id="seen-count-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cockpit-emerald/15 text-cockpit-emerald">5</span>
+                </div>
+                <p class="text-[11px] text-slate-400 font-mono tabular-nums" id="poll-status-text">Polling every 5s • Next in 5s</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <select id="poll-interval-select" aria-label="Poll interval" class="bg-black/40 border border-white/[0.1] text-xs font-mono text-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-cockpit-emerald">
+                <option value="2000" class="bg-[#0f1218]">2s</option>
+                <option value="5000" selected class="bg-[#0f1218]">5s</option>
+                <option value="10000" class="bg-[#0f1218]">10s</option>
+              </select>
+              <button id="btn-toggle-poll" class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+                <i data-lucide="pause" class="w-3.5 h-3.5 text-cockpit-amber"></i>
+                <span>Pause</span>
+              </button>
+              <button id="btn-poll-now" class="px-3 py-1.5 rounded-xl bg-cockpit-emerald/15 hover:bg-cockpit-emerald/25 border border-cockpit-emerald/40 text-xs font-semibold text-cockpit-emerald flex items-center gap-1.5 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Poll Now</span>
+              </button>
+            </div>
           </div>
-          <i id="offline-chevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
-        </button>
-        <div id="offline-nodes-list" class="divide-y divide-mesh-border/50 border-t border-mesh-border/60">
-          <!-- Populated by JS -->
+
+          <!-- Search + Segmented Filters -->
+          <div class="px-4 sm:px-5 py-3 border-b border-white/[0.06] bg-black/20 flex flex-wrap items-center gap-2.5 justify-between">
+            <div class="relative flex-1 min-w-[160px]">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="node-search" type="text" placeholder="Filter name, ID, or town..." class="w-full bg-black/40 border border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <div class="flex items-center bg-black/40 p-0.5 rounded-xl border border-white/[0.07]">
+                <button data-hop-filter="all" class="hop-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition">All</button>
+                <button data-hop-filter="0" class="hop-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Direct (0)</button>
+                <button data-hop-filter="1+" class="hop-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition">Relayed (1+)</button>
+              </div>
+              <select id="node-sort-select" aria-label="Sort nodes" class="bg-black/40 border border-white/[0.08] text-[11px] text-slate-300 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-cockpit-emerald">
+                <option value="signal" class="bg-[#0f1218]">Sort: Signal</option>
+                <option value="hops" class="bg-[#0f1218]">Sort: Hops</option>
+                <option value="recent" class="bg-[#0f1218]">Sort: Last Heard</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 2-Column Bento Card Grid for Currently Seen Nodes -->
+          <div id="currently-seen-list" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+
+        <!-- Previously Seen / Offline Nodes -->
+        <div class="bento rounded-3xl overflow-hidden">
+          <button id="btn-toggle-offline" class="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-white/[0.02] transition">
+            <div class="flex items-center gap-2.5">
+              <i data-lucide="clock" class="w-4 h-4 text-slate-400"></i>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Previously Seen / Not in Current Poll</span>
+              <span id="offline-count-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/[0.05] text-slate-400">2</span>
+            </div>
+            <i id="offline-chevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
+          </button>
+          <div id="offline-nodes-list" class="p-4 pt-0 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-white/[0.06]"></div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== TAB 2: MAP ==================== -->
-    <section id="tab-map" class="tab-panel hidden space-y-3">
-      <div class="rounded-2xl bg-mesh-surface border border-mesh-border p-3.5 flex flex-wrap items-center justify-between gap-2">
+    <!-- ==================== TAB 2: MESH MAP ==================== -->
+    <section id="tab-map" class="tab-panel hidden space-y-4">
+      <div class="bento rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-sm font-semibold text-white">Last Known Node Locations</h2>
-          <p class="text-xs text-slate-400">Standard / LaSalle, IL corridor • Green lines = direct RF, Purple = multi-hop</p>
+          <p class="text-xs text-slate-400 mt-0.5">Standard / LaSalle corridor • Solid = Direct RF, Dashed = Multi-hop</p>
         </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-map-recenter" class="px-3 py-1.5 rounded-lg bg-mesh-elevated hover:bg-slate-800 border border-mesh-border text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
-            <i data-lucide="crosshair" class="w-3.5 h-3.5 text-mesh-green"></i> Center on My Node
-          </button>
-        </div>
+        <button id="btn-map-recenter" class="px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+          <i data-lucide="crosshair" class="w-3.5 h-3.5 text-cockpit-emerald"></i> Center on My Node
+        </button>
       </div>
-      <div class="rounded-2xl overflow-hidden border border-mesh-border bg-mesh-surface">
-        <div id="mesh-map" class="w-full h-[460px] sm:h-[520px]"></div>
+      <div class="bento rounded-3xl overflow-hidden">
+        <div id="mesh-map" class="w-full h-[470px] sm:h-[540px]"></div>
       </div>
     </section>
 
-    <!-- ==================== TAB 3: SIGNAL & STATS ==================== -->
+    <!-- ==================== TAB 3: RF SCOPE ==================== -->
     <section id="tab-signal" class="tab-panel hidden space-y-4">
-      <div class="rounded-2xl bg-mesh-surface border border-mesh-border p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div class="bento rounded-3xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
-            <h2 class="text-sm font-semibold text-white">Live RF Signal History (My Node)</h2>
-            <p class="text-xs text-slate-400">RSSI (dBm) and SNR (dB) sampled on each active poll</p>
+            <h2 class="text-sm font-semibold text-white">Live RF Signal Scope</h2>
+            <p class="text-xs text-slate-400 mt-0.5">RSSI (dBm) &amp; SNR (dB) sampled on active poll</p>
           </div>
-          <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-mesh-bg border border-mesh-border text-mesh-green" id="chart-latest-readout">-78 dBm / +8.5 dB</span>
+          <span class="text-xs font-mono px-3 py-1 rounded-xl bg-black/40 border border-white/[0.08] text-cockpit-emerald tabular-nums" id="chart-latest-readout">-78 dBm / +8.5 dB</span>
         </div>
         <div class="relative h-72 w-full">
           <canvas id="signal-chart"></canvas>
@@ -296,353 +312,204 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="rounded-2xl bg-mesh-surface border border-mesh-border p-4">
-          <div class="text-xs text-slate-400 uppercase">Modem Preset</div>
-          <div class="text-base font-semibold text-white mt-1">LongFast (SF11 / BW250)</div>
-          <div class="text-xs font-mono text-mesh-green mt-1">906.875 MHz • Slot 20</div>
+        <div class="bento rounded-2xl p-4">
+          <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">Modem Preset</div>
+          <div class="text-sm font-semibold text-white mt-1">LongFast (SF11 / BW250)</div>
+          <div class="text-xs font-mono text-cockpit-emerald mt-1">906.875 MHz • Slot 20</div>
         </div>
-        <div class="rounded-2xl bg-mesh-surface border border-mesh-border p-4">
-          <div class="text-xs text-slate-400 uppercase">Antenna &amp; TX Power</div>
-          <div class="text-base font-semibold text-white mt-1">5.8 dBi Fiberglass</div>
-          <div class="text-xs font-mono text-mesh-cyan mt-1">+22 dBm TX • nRF52840</div>
+        <div class="bento rounded-2xl p-4">
+          <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">Antenna &amp; TX Power</div>
+          <div class="text-sm font-semibold text-white mt-1">5.8 dBi Fiberglass</div>
+          <div class="text-xs font-mono text-cockpit-cyan mt-1">+22 dBm TX • nRF52840</div>
         </div>
-        <div class="rounded-2xl bg-mesh-surface border border-mesh-border p-4">
-          <div class="text-xs text-slate-400 uppercase">Packets RX / TX</div>
-          <div class="text-base font-semibold text-white mt-1 font-mono" id="pkt-counters">1,428 RX / 194 TX</div>
+        <div class="bento rounded-2xl p-4">
+          <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">Packets RX / TX</div>
+          <div class="text-sm font-semibold text-white mt-1 font-mono tabular-nums" id="pkt-counters">1,428 RX / 194 TX</div>
           <div class="text-xs font-mono text-slate-400 mt-1">0.4% Bad CRC</div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== TAB 4: CONNECT & FLASH ==================== -->
+    <!-- ==================== TAB 4: RADIO LINK ==================== -->
     <section id="tab-connect" class="tab-panel hidden space-y-4">
-      <div class="rounded-2xl bg-mesh-surface border border-mesh-border p-4 space-y-3">
-        <h2 class="text-sm font-semibold text-white">Connect Hardware Radio</h2>
-        <p class="text-xs text-slate-400">Pair directly with your Seeed SenseCAP Solar Node P1-Pro or Wio Tracker L1 Pro over Web Bluetooth or USB Serial, or keep Live Simulation active to test the UI.</p>
-        <div class="rounded-xl bg-mesh-bg/90 border border-mesh-border px-3 py-2 text-[11px] text-slate-300 flex items-start gap-2">
-          <i data-lucide="info" class="w-4 h-4 text-mesh-cyan shrink-0 mt-0.5"></i>
-          <span><strong>Android tip:</strong> Disconnect or force-stop the official Meshtastic app first—nRF52 radios only accept one BLE connection at a time.</span>
+      <div class="bento rounded-3xl p-5 space-y-4">
+        <div>
+          <h2 class="text-sm font-semibold text-white">Connect Hardware Radio</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Pair with your SenseCAP Solar Node P1-Pro or Wio Tracker L1 Pro over BLE or USB Serial.</p>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-          <button id="btn-connect-ble" class="p-3 rounded-xl bg-mesh-elevated hover:bg-slate-800 border border-mesh-border text-left transition flex items-center gap-3">
-            <div class="w-9 h-9 rounded-lg bg-mesh-cyan/15 border border-mesh-cyan/40 flex items-center justify-center shrink-0">
-              <i data-lucide="bluetooth" class="w-4 h-4 text-mesh-cyan"></i>
+
+        <div class="rounded-2xl bg-cockpit-cyan/[0.06] border border-cockpit-cyan/25 px-3.5 py-2.5 text-xs text-slate-300 flex items-start gap-2.5">
+          <i data-lucide="info" class="w-4 h-4 text-cockpit-cyan shrink-0 mt-0.5"></i>
+          <span><strong class="text-white">Android tip:</strong> Disconnect or force-stop the official Meshtastic app first—nRF52 radios only accept one BLE connection at a time.</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button id="btn-connect-ble" class="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-left transition flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-cockpit-cyan/15 border border-cockpit-cyan/35 flex items-center justify-center shrink-0">
+              <i data-lucide="bluetooth" class="w-4 h-4 text-cockpit-cyan"></i>
             </div>
             <div>
-              <div class="text-xs font-semibold text-white">Web Bluetooth</div>
-              <div class="text-[11px] text-slate-400">Scan Meshtastic BLE</div>
+              <div class="text-xs font-semibold text-white">Web Bluetooth Scan Meshtastic BLE</div>
+              <div class="text-[11px] text-slate-400">GATT + Auto-Retry</div>
             </div>
           </button>
-          <button id="btn-connect-usb" class="p-3 rounded-xl bg-mesh-elevated hover:bg-slate-800 border border-mesh-border text-left transition flex items-center gap-3">
-            <div class="w-9 h-9 rounded-lg bg-mesh-purple/15 border border-mesh-purple/40 flex items-center justify-center shrink-0">
-              <i data-lucide="usb" class="w-4 h-4 text-mesh-purple"></i>
+          <button id="btn-connect-usb" class="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-left transition flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-cockpit-violet/15 border border-cockpit-violet/35 flex items-center justify-center shrink-0">
+              <i data-lucide="usb" class="w-4 h-4 text-cockpit-violet"></i>
             </div>
             <div>
               <div class="text-xs font-semibold text-white">USB Web Serial</div>
               <div class="text-[11px] text-slate-400">115200 baud nRF52</div>
             </div>
           </button>
-          <button id="btn-connect-sim" class="p-3 rounded-xl bg-mesh-green/10 hover:bg-mesh-green/20 border border-mesh-green/40 text-left transition flex items-center gap-3">
-            <div class="w-9 h-9 rounded-lg bg-mesh-green/15 border border-mesh-green/40 flex items-center justify-center shrink-0">
-              <i data-lucide="radio-tower" class="w-4 h-4 text-mesh-green"></i>
+          <button id="btn-connect-sim" class="p-4 rounded-2xl bg-cockpit-emerald/[0.08] hover:bg-cockpit-emerald/[0.14] border border-cockpit-emerald/35 text-left transition flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-cockpit-emerald/15 border border-cockpit-emerald/35 flex items-center justify-center shrink-0">
+              <i data-lucide="radio-tower" class="w-4 h-4 text-cockpit-emerald"></i>
             </div>
             <div>
-              <div class="text-xs font-semibold text-mesh-green">Live Mesh Sim</div>
+              <div class="text-xs font-semibold text-cockpit-emerald">Live Mesh Sim</div>
               <div class="text-[11px] text-slate-300">Active polling demo</div>
             </div>
           </button>
         </div>
-        <div class="rounded-xl bg-mesh-bg border border-mesh-border p-3 space-y-2">
+
+        <div class="rounded-2xl bg-black/40 border border-white/[0.07] p-3.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">BLE Connection Status</span>
+            <span class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">BLE Connection Status</span>
             <div class="flex items-center gap-1.5">
-              <button id="btn-ble-reconnect" class="px-2.5 py-1 rounded-lg bg-mesh-elevated hover:bg-slate-800 border border-mesh-border text-[11px] font-medium text-mesh-cyan transition">Reconnect Last</button>
-              <button id="btn-ble-disconnect" class="hidden px-2.5 py-1 rounded-lg bg-mesh-red/15 hover:bg-mesh-red/25 border border-mesh-red/40 text-[11px] font-medium text-mesh-red transition">Disconnect</button>
+              <button id="btn-ble-reconnect" class="px-3 py-1 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-[11px] font-medium text-cockpit-cyan transition">Reconnect Last</button>
+              <button id="btn-ble-disconnect" class="hidden px-3 py-1 rounded-xl bg-cockpit-rose/15 hover:bg-cockpit-rose/25 border border-cockpit-rose/35 text-[11px] font-medium text-cockpit-rose transition">Disconnect</button>
             </div>
           </div>
           <div id="ble-status-log" class="text-xs font-mono text-slate-300">Idle — Live Mesh Sim active. Tap Web Bluetooth to pair.</div>
         </div>
       </div>
 
-      <div class="rounded-2xl bg-mesh-surface border border-mesh-border p-4 space-y-3">
+      <div class="bento rounded-3xl p-5 space-y-3">
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-sm font-semibold text-white">nRF52 Firmware Flasher</h2>
             <p class="text-xs text-slate-400">UF2 Bootloader &amp; Meshtastic 2.5.x builds</p>
           </div>
-          <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-mesh-bg border border-mesh-border text-slate-300">Target: nRF52840</span>
+          <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-lg bg-black/40 border border-white/[0.08] text-slate-300">nRF52840</span>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
-          <select id="fw-board-select" aria-label="Target board" class="bg-mesh-bg border border-mesh-border rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-mesh-green">
-            <option value="p1-pro">Seeed SenseCAP Solar Node P1-Pro</option>
-            <option value="wio-l1">Seeed Wio Tracker L1 Pro</option>
+          <select id="fw-board-select" aria-label="Target board" class="bg-black/40 border border-white/[0.09] rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cockpit-emerald">
+            <option value="p1-pro" class="bg-[#0f1218]">Seeed SenseCAP Solar Node P1-Pro</option>
+            <option value="wio-l1" class="bg-[#0f1218]">Seeed Wio Tracker L1 Pro</option>
           </select>
-          <button id="btn-flash-check" class="px-3.5 py-2 rounded-lg bg-mesh-elevated hover:bg-slate-800 border border-mesh-border text-xs font-medium text-white transition">Verify Bootloader</button>
+          <button id="btn-flash-check" class="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] text-xs font-medium text-white transition">Verify Bootloader</button>
         </div>
       </div>
     </section>
 
   </main>
 
-  <!-- Mobile Bottom Navigation -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-mesh-surface/95 backdrop-blur border-t border-mesh-border px-2 py-1.5 flex justify-around" aria-label="Mobile navigation">
-    <button data-tab="nodes" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[11px] font-medium">
-      <i data-lucide="network" class="w-4 h-4"></i>
-      <span>Nodes</span>
+  <!-- Floating Mobile Dock -->
+  <nav class="md:hidden fixed bottom-3 inset-x-3 z-30 bg-[#0f1218]/92 backdrop-blur-xl border border-white/[0.1] rounded-2xl px-2 py-1.5 flex justify-around shadow-2xl" aria-label="Mobile navigation">
+    <button data-tab="nodes" class="nav-btn flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-xl text-[11px] font-medium transition">
+      <i data-lucide="layout-grid" class="w-4 h-4"></i>
+      <span>Cockpit</span>
     </button>
-    <button data-tab="map" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[11px] font-medium">
-      <i data-lucide="map-pin" class="w-4 h-4"></i>
+    <button data-tab="map" class="nav-btn flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-xl text-[11px] font-medium transition">
+      <i data-lucide="map" class="w-4 h-4"></i>
       <span>Map</span>
     </button>
-    <button data-tab="signal" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[11px] font-medium">
+    <button data-tab="signal" class="nav-btn flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-xl text-[11px] font-medium transition">
       <i data-lucide="activity" class="w-4 h-4"></i>
-      <span>Signal</span>
+      <span>Scope</span>
     </button>
-    <button data-tab="connect" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg text-[11px] font-medium">
+    <button data-tab="connect" class="nav-btn flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-xl text-[11px] font-medium transition">
       <i data-lucide="bluetooth" class="w-4 h-4"></i>
-      <span>Connect</span>
+      <span>Link</span>
     </button>
   </nav>
 
   <!-- Node Detail Modal -->
-  <div id="node-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-    <div class="w-full sm:max-w-md bg-mesh-surface border border-mesh-border rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xl">
+  <div id="node-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4">
+    <div class="w-full sm:max-w-md bento rounded-t-3xl sm:rounded-3xl p-5 space-y-4">
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
-          <div id="modal-short" class="w-11 h-11 rounded-full flex items-center justify-center font-mono font-bold text-sm border-2"></div>
+          <div id="modal-short" class="w-11 h-11 rounded-2xl flex items-center justify-center font-mono font-bold text-sm border"></div>
           <div>
             <h3 id="modal-name" class="text-base font-semibold text-white"></h3>
             <p id="modal-sub" class="text-xs font-mono text-slate-400"></p>
           </div>
         </div>
-        <button id="btn-close-modal" aria-label="Close modal" class="p-1.5 rounded-lg hover:bg-mesh-elevated text-slate-400 hover:text-white">
+        <button id="btn-close-modal" aria-label="Close modal" class="p-2 rounded-xl hover:bg-white/[0.06] text-slate-400 hover:text-white transition">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <div class="grid grid-cols-3 gap-2 text-center">
-        <div class="bg-mesh-bg rounded-xl p-2.5 border border-mesh-border">
-          <div class="text-[10px] text-slate-400 uppercase">Signal</div>
-          <div id="modal-rssi" class="text-sm font-mono font-bold text-white mt-0.5"></div>
-          <div id="modal-snr" class="text-[11px] font-mono text-mesh-green"></div>
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="bg-black/40 rounded-2xl p-3 border border-white/[0.06]">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Signal</div>
+          <div id="modal-rssi" class="text-sm font-mono font-bold text-white mt-0.5 tabular-nums"></div>
+          <div id="modal-snr" class="text-[11px] font-mono text-cockpit-emerald tabular-nums"></div>
         </div>
-        <div class="bg-mesh-bg rounded-xl p-2.5 border border-mesh-border">
-          <div class="text-[10px] text-slate-400 uppercase">Hops</div>
+        <div class="bg-black/40 rounded-2xl p-3 border border-white/[0.06]">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Hops</div>
           <div id="modal-hops" class="text-sm font-mono font-bold text-white mt-0.5"></div>
           <div id="modal-hop-desc" class="text-[11px] text-slate-400"></div>
         </div>
-        <div class="bg-mesh-bg rounded-xl p-2.5 border border-mesh-border">
-          <div class="text-[10px] text-slate-400 uppercase">Distance</div>
-          <div id="modal-dist" class="text-sm font-mono font-bold text-white mt-0.5"></div>
-          <div id="modal-heard" class="text-[11px] text-slate-400"></div>
+        <div class="bg-black/40 rounded-2xl p-3 border border-white/[0.06]">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Distance</div>
+          <div id="modal-dist" class="text-sm font-mono font-bold text-white mt-0.5 tabular-nums"></div>
+          <div id="modal-heard" class="text-[11px] text-slate-400 tabular-nums"></div>
         </div>
       </div>
 
-      <div class="bg-mesh-bg rounded-xl p-3 border border-mesh-border space-y-1.5 text-xs">
+      <div class="bg-black/40 rounded-2xl p-3.5 border border-white/[0.06] space-y-2 text-xs">
         <div class="flex justify-between">
           <span class="text-slate-400">Last Known Location</span>
           <span id="modal-place" class="text-slate-200 font-medium"></span>
         </div>
         <div class="flex justify-between">
           <span class="text-slate-400">Coordinates</span>
-          <span id="modal-coords" class="font-mono text-slate-300"></span>
+          <span id="modal-coords" class="font-mono text-slate-300 tabular-nums"></span>
         </div>
         <div class="flex justify-between">
           <span class="text-slate-400">Battery / Power</span>
-          <span id="modal-battery" class="font-mono text-mesh-green"></span>
+          <span id="modal-battery" class="font-mono text-cockpit-emerald"></span>
         </div>
       </div>
 
-      <div id="modal-traceroute-box" class="hidden bg-mesh-bg rounded-xl p-3 border border-mesh-green/40 text-xs font-mono text-mesh-green"></div>
+      <div id="modal-traceroute-box" class="hidden bg-cockpit-emerald/10 rounded-2xl p-3 border border-cockpit-emerald/30 text-xs font-mono text-cockpit-emerald"></div>
 
-      <div class="flex gap-2">
-        <button id="btn-modal-traceroute" class="flex-1 py-2.5 rounded-xl bg-mesh-elevated hover:bg-slate-800 border border-mesh-border text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition">
-          <i data-lucide="route" class="w-3.5 h-3.5 text-mesh-cyan"></i> Traceroute
+      <div class="flex gap-2.5">
+        <button id="btn-modal-traceroute" class="flex-1 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.09] text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="route" class="w-3.5 h-3.5 text-cockpit-cyan"></i> Traceroute
         </button>
-        <button id="btn-modal-map" class="flex-1 py-2.5 rounded-xl bg-mesh-green/15 hover:bg-mesh-green/25 border border-mesh-green/40 text-xs font-semibold text-mesh-green flex items-center justify-center gap-1.5 transition">
+        <button id="btn-modal-map" class="flex-1 py-2.5 rounded-xl bg-cockpit-emerald/15 hover:bg-cockpit-emerald/25 border border-cockpit-emerald/40 text-xs font-semibold text-cockpit-emerald flex items-center justify-center gap-1.5 transition">
           <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Show on Map
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-20 md:bottom-6 right-4 z-50 hidden max-w-xs px-3.5 py-2.5 rounded-xl bg-mesh-elevated border border-mesh-border text-xs text-slate-100 shadow-xl"></div>
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-24 md:bottom-6 right-4 z-50 hidden max-w-xs px-4 py-2.5 rounded-2xl bento text-xs text-slate-100"></div>
 
   <script>
     (function () {
       'use strict';
 
-      // ---------- State ----------
       const localRadios = [
-        {
-          id: '!00011892',
-          short: 'SLR1',
-          name: 'SEEED_SOLAR_NODE',
-          hw: 'SenseCAP Solar Node P1-Pro',
-          transport: 'BLE',
-          battery: 94,
-          voltage: '4.18V',
-          lastConn: 'Active now',
-          lat: 41.2600,
-          lng: -89.1800,
-          rssi: -78,
-          snr: 8.5,
-          chUtil: 14.2,
-          airUtil: 2.1,
-          noise: -118
-        },
-        {
-          id: '!00024a10',
-          short: 'L1P',
-          name: 'WIO_TRACKER_L1',
-          hw: 'Wio Tracker L1 Pro',
-          transport: 'USB',
-          battery: 82,
-          voltage: '4.02V',
-          lastConn: '2h ago',
-          lat: 41.2605,
-          lng: -89.1804,
-          rssi: -83,
-          snr: 6.2,
-          chUtil: 11.8,
-          airUtil: 1.6,
-          noise: -119
-        },
-        {
-          id: '!00019f04',
-          short: 'BASE',
-          name: 'GRANVILLE_BASE',
-          hw: 'RAK4631 WisBlock',
-          transport: 'BLE',
-          battery: 100,
-          voltage: '5.00V',
-          lastConn: 'Yesterday',
-          lat: 41.2621,
-          lng: -89.2285,
-          rssi: -72,
-          snr: 10.1,
-          chUtil: 15.0,
-          airUtil: 2.4,
-          noise: -117
-        }
+        { id: '!00011892', short: 'SLR1', name: 'SEEED_SOLAR_NODE', hw: 'SenseCAP Solar Node P1-Pro', transport: 'BLE', battery: 94, voltage: '4.18V', lastConn: 'Active now', lat: 41.2600, lng: -89.1800, rssi: -78, snr: 8.5, chUtil: 14.2, airUtil: 2.1, noise: -118 },
+        { id: '!00024a10', short: 'L1P', name: 'WIO_TRACKER_L1', hw: 'Wio Tracker L1 Pro', transport: 'USB', battery: 82, voltage: '4.02V', lastConn: '2h ago', lat: 41.2605, lng: -89.1804, rssi: -83, snr: 6.2, chUtil: 11.8, airUtil: 1.6, noise: -119 },
+        { id: '!00019f04', short: 'BASE', name: 'GRANVILLE_BASE', hw: 'RAK4631 WisBlock', transport: 'BLE', battery: 100, voltage: '5.00V', lastConn: 'Yesterday', lat: 41.2621, lng: -89.2285, rssi: -72, snr: 10.1, chUtil: 15.0, airUtil: 2.4, noise: -117 }
       ];
 
       let activeRadioIndex = 0;
 
       const meshNodes = [
-        {
-          id: '!3c91b402',
-          short: 'STD1',
-          name: 'Standard Ridge',
-          hw: 'SenseCAP P1-Pro',
-          color: '#67ea94',
-          hops: 0,
-          rssi: -69,
-          snr: 10.5,
-          lastHeardSec: 2,
-          active: true,
-          place: 'Standard, IL',
-          lat: 41.2615,
-          lng: -89.1780,
-          battery: '96% (Solar)'
-        },
-        {
-          id: '!8a4f21c0',
-          short: 'LAS2',
-          name: 'LaSalle Relay',
-          hw: 'RAK4631 Solar',
-          color: '#38bdf8',
-          hops: 0,
-          rssi: -84,
-          snr: 7.2,
-          lastHeardSec: 4,
-          active: true,
-          place: 'LaSalle, IL',
-          lat: 41.3352,
-          lng: -89.0972,
-          battery: '89% (4.11V)'
-        },
-        {
-          id: '!7d12e89a',
-          short: 'PERU',
-          name: 'Peru Tower',
-          hw: 'Station G2',
-          color: '#a78bfa',
-          hops: 1,
-          rssi: -96,
-          snr: 2.8,
-          lastHeardSec: 7,
-          active: true,
-          place: 'Peru, IL',
-          lat: 41.3275,
-          lng: -89.1289,
-          battery: 'AC Mains'
-        },
-        {
-          id: '!5e08a311',
-          short: 'OGLS',
-          name: 'Oglesby Solar',
-          hw: 'Wio Tracker L1 Pro',
-          color: '#f59e0b',
-          hops: 2,
-          rssi: -104,
-          snr: -3.5,
-          lastHeardSec: 11,
-          active: true,
-          place: 'Oglesby, IL',
-          lat: 41.2967,
-          lng: -89.0609,
-          battery: '74% (3.94V)'
-        },
-        {
-          id: '!9b22c744',
-          short: 'UTIC',
-          name: 'Utica Hill',
-          hw: 'T-Echo nRF52',
-          color: '#f472b6',
-          hops: 2,
-          rssi: -109,
-          snr: -6.2,
-          lastHeardSec: 14,
-          active: true,
-          place: 'North Utica, IL',
-          lat: 41.3414,
-          lng: -89.0109,
-          battery: '61% (3.85V)'
-        },
-        {
-          id: '!4f71d019',
-          short: 'SPGV',
-          name: 'Spring Valley',
-          hw: 'Heltec V3',
-          color: '#94a3b8',
-          hops: 1,
-          rssi: -112,
-          snr: -8.0,
-          lastHeardSec: 1440,
-          active: false,
-          place: 'Spring Valley, IL',
-          lat: 41.3267,
-          lng: -89.1998,
-          battery: '32% (3.61V)'
-        },
-        {
-          id: '!2a88f103',
-          short: 'HENN',
-          name: 'Hennepin Bridge',
-          hw: 'RAK19007',
-          color: '#94a3b8',
-          hops: 3,
-          rssi: -116,
-          snr: -11.5,
-          lastHeardSec: 7200,
-          active: false,
-          place: 'Hennepin, IL',
-          lat: 41.2531,
-          lng: -89.3426,
-          battery: 'Unknown'
-        }
+        { id: '!3c91b402', short: 'STD1', name: 'Standard Ridge', hw: 'SenseCAP P1-Pro', color: '#34d399', hops: 0, rssi: -69, snr: 10.5, lastHeardSec: 2, active: true, place: 'Standard, IL', lat: 41.2615, lng: -89.1780, battery: '96% (Solar)' },
+        { id: '!8a4f21c0', short: 'LAS2', name: 'LaSalle Relay', hw: 'RAK4631 Solar', color: '#22d3ee', hops: 0, rssi: -84, snr: 7.2, lastHeardSec: 4, active: true, place: 'LaSalle, IL', lat: 41.3352, lng: -89.0972, battery: '89% (4.11V)' },
+        { id: '!7d12e89a', short: 'PERU', name: 'Peru Tower', hw: 'Station G2', color: '#a78bfa', hops: 1, rssi: -96, snr: 2.8, lastHeardSec: 7, active: true, place: 'Peru, IL', lat: 41.3275, lng: -89.1289, battery: 'AC Mains' },
+        { id: '!5e08a311', short: 'OGLS', name: 'Oglesby Solar', hw: 'Wio Tracker L1 Pro', color: '#fbbf24', hops: 2, rssi: -104, snr: -3.5, lastHeardSec: 11, active: true, place: 'Oglesby, IL', lat: 41.2967, lng: -89.0609, battery: '74% (3.94V)' },
+        { id: '!9b22c744', short: 'UTIC', name: 'Utica Hill', hw: 'T-Echo nRF52', color: '#fb7185', hops: 2, rssi: -109, snr: -6.2, lastHeardSec: 14, active: true, place: 'North Utica, IL', lat: 41.3414, lng: -89.0109, battery: '61% (3.85V)' },
+        { id: '!4f71d019', short: 'SPGV', name: 'Spring Valley', hw: 'Heltec V3', color: '#94a3b8', hops: 1, rssi: -112, snr: -8.0, lastHeardSec: 1440, active: false, place: 'Spring Valley, IL', lat: 41.3267, lng: -89.1998, battery: '32% (3.61V)' },
+        { id: '!2a88f103', short: 'HENN', name: 'Hennepin Bridge', hw: 'RAK19007', color: '#94a3b8', hops: 3, rssi: -116, snr: -11.5, lastHeardSec: 7200, active: false, place: 'Hennepin, IL', lat: 41.2531, lng: -89.3426, battery: 'Unknown' }
       ];
 
       let isPolling = true;
@@ -672,7 +539,6 @@
       let mapLayersGroup = null;
       let signalChart = null;
 
-      // ---------- Helpers ----------
       function showToast(msg) {
         const el = document.getElementById('toast');
         el.textContent = msg;
@@ -685,9 +551,7 @@
         const R = 3958.8;
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) ** 2 +
-                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                  Math.sin(dLon / 2) ** 2;
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
         return (2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1);
       }
 
@@ -698,32 +562,28 @@
       }
 
       function signalLevel(rssi) {
-        if (rssi >= -82) return { bars: 4, label: 'GOOD', color: 'text-mesh-green', barColor: 'bg-mesh-green' };
-        if (rssi >= -98) return { bars: 3, label: 'FAIR', color: 'text-mesh-cyan', barColor: 'bg-mesh-cyan' };
-        if (rssi >= -108) return { bars: 2, label: 'WEAK', color: 'text-mesh-amber', barColor: 'bg-mesh-amber' };
-        return { bars: 1, label: 'EDGE', color: 'text-mesh-red', barColor: 'bg-mesh-red' };
+        if (rssi >= -82) return { segs: 8, label: 'GOOD', color: 'text-cockpit-emerald', hex: '#34d399' };
+        if (rssi >= -98) return { segs: 6, label: 'FAIR', color: 'text-cockpit-cyan', hex: '#22d3ee' };
+        if (rssi >= -108) return { segs: 4, label: 'WEAK', color: 'text-cockpit-amber', hex: '#fbbf24' };
+        return { segs: 2, label: 'EDGE', color: 'text-cockpit-rose', hex: '#fb7185' };
       }
 
-      function renderBarsHTML(rssi) {
-        const { bars, barColor } = signalLevel(rssi);
-        let html = '';
-        for (let i = 1; i <= 4; i++) {
-          const h = 4 + i * 3;
-          const cls = i <= bars ? barColor : 'bg-slate-700';
-          html += `<span class="w-1 rounded-sm ${cls}" style="height:${h}px"></span>`;
+      function renderLedMeterHTML(rssi) {
+        const { segs, hex } = signalLevel(rssi);
+        let html = '<div class="flex items-center gap-[3px]">';
+        for (let i = 1; i <= 10; i++) {
+          const active = i <= segs;
+          html += `<span class="h-2.5 w-1.5 rounded-[2px]" style="background:${active ? hex : 'rgba(255,255,255,0.08)'}"></span>`;
         }
-        return html;
+        return html + '</div>';
       }
 
       function hopBadgeHTML(hops) {
-        if (hops === 0) {
-          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-mesh-green/15 text-mesh-green border border-mesh-green/30">Direct • 0 hops</span>`;
-        }
-        const color = hops === 1 ? 'bg-mesh-cyan/15 text-mesh-cyan border-mesh-cyan/30' : 'bg-mesh-purple/15 text-mesh-purple border-mesh-purple/30';
-        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${color}">${hops} ${hops === 1 ? 'hop' : 'hops'}</span>`;
+        if (hops === 0) return `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-cockpit-emerald/15 text-cockpit-emerald">0H DIRECT</span>`;
+        const cls = hops === 1 ? 'bg-cockpit-cyan/15 text-cockpit-cyan' : 'bg-cockpit-violet/15 text-cockpit-violet';
+        return `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold ${cls}">${hops}H RELAY</span>`;
       }
 
-      // ---------- Render Functions ----------
       function renderMySignal() {
         const radio = localRadios[activeRadioIndex];
         const sig = signalLevel(radio.rssi);
@@ -731,28 +591,82 @@
         document.getElementById('my-node-short').textContent = radio.short;
         document.getElementById('my-node-name').textContent = radio.name;
         document.getElementById('my-node-id').textContent = radio.id;
-        document.getElementById('my-node-hw').innerHTML = `${radio.hw} • <span class="text-mesh-green">${radio.battery}% (${radio.voltage})</span>`;
-        document.getElementById('my-rssi').textContent = `${radio.rssi} dBm`;
+        document.getElementById('my-node-hw').innerHTML = `${radio.hw} • <span class="text-cockpit-emerald">${radio.battery}% (${radio.voltage})</span>`;
+        document.getElementById('my-rssi').textContent = radio.rssi;
         document.getElementById('my-snr').textContent = `${radio.snr >= 0 ? '+' : ''}${radio.snr.toFixed(1)} dB`;
-        document.getElementById('my-signal-bars').innerHTML = renderBarsHTML(radio.rssi);
         document.getElementById('my-ch-util').textContent = `${radio.chUtil.toFixed(1)}%`;
         document.getElementById('my-air-util').textContent = `${radio.airUtil.toFixed(1)}%`;
-        document.getElementById('my-noise').textContent = `${radio.noise} dBm`;
+        document.getElementById('my-noise').textContent = `${radio.noise}`;
         const qBadge = document.getElementById('my-quality-badge');
         qBadge.textContent = sig.label;
-        qBadge.className = `font-mono ${sig.color}`;
+        qBadge.className = `text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-white/[0.06] ${sig.color}`;
 
-        // Sparkline
+        // Update Radial Gauge Arc (dasharray 198)
+        const pct = Math.min(1, Math.max(0.08, (radio.rssi + 120) / 60));
+        const arc = document.getElementById('my-gauge-arc');
+        arc.setAttribute('stroke-dashoffset', (198 * (1 - pct)).toFixed(1));
+        arc.setAttribute('stroke', sig.hex);
+
+        // Oscilloscope waveform
         const svg = document.getElementById('my-sparkline');
-        const pts = signalHistory.slice(-16);
-        const minR = -115;
-        const maxR = -60;
-        const coords = pts.map((p, idx) => {
-          const x = (idx / Math.max(pts.length - 1, 1)) * 120;
-          const y = 22 - ((Math.min(Math.max(p.rssi, minR), maxR) - minR) / (maxR - minR)) * 20;
-          return `${x.toFixed(1)},${y.toFixed(1)}`;
-        }).join(' ');
-        svg.innerHTML = `<polyline fill="none" stroke="#67ea94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />`;
+        const pts = signalHistory.slice(-18);
+        const minR = -115, maxR = -60;
+        const mapped = pts.map((p, idx) => ({
+          x: (idx / Math.max(pts.length - 1, 1)) * 180,
+          y: 30 - ((Math.min(Math.max(p.rssi, minR), maxR) - minR) / (maxR - minR)) * 24
+        }));
+        const linePts = mapped.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const areaPts = `0,34 ${linePts} 180,34`;
+        const last = mapped[mapped.length - 1] || { x: 180, y: 16 };
+        svg.innerHTML = `
+          <defs>
+            <linearGradient id="oscGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${sig.hex}" stop-opacity="0.3"/>
+              <stop offset="100%" stop-color="${sig.hex}" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <polygon fill="url(#oscGrad)" points="${areaPts}" />
+          <polyline fill="none" stroke="${sig.hex}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
+          <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3" fill="${sig.hex}" />
+        `;
+      }
+
+      function renderHopRadar() {
+        const svg = document.getElementById('hop-radar-svg');
+        if (!svg) return;
+        const cx = 140, cy = 95;
+        const radio = localRadios[activeRadioIndex];
+        const activeNodes = meshNodes.filter(n => n.active);
+
+        let html = `
+          <circle cx="${cx}" cy="${cy}" r="28" fill="none" stroke="rgba(52,211,153,0.18)" stroke-dasharray="3 3"/>
+          <circle cx="${cx}" cy="${cy}" r="56" fill="none" stroke="rgba(34,211,238,0.16)" stroke-dasharray="3 3"/>
+          <circle cx="${cx}" cy="${cy}" r="82" fill="none" stroke="rgba(167,139,250,0.16)" stroke-dasharray="3 3"/>
+        `;
+
+        activeNodes.forEach((n, idx) => {
+          const r = n.hops === 0 ? 32 : (n.hops === 1 ? 58 : 80);
+          const angle = ((idx / Math.max(activeNodes.length, 1)) * Math.PI * 2) - Math.PI / 3;
+          const nx = cx + r * Math.cos(angle);
+          const ny = cy + r * Math.sin(angle) * 0.85;
+          html += `
+            <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${n.color}" stroke-opacity="0.35" stroke-width="1.2" ${n.hops > 0 ? 'stroke-dasharray="3 3"' : ''} />
+            <g class="radar-node cursor-pointer" data-node-id="${n.id}">
+              <circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="11" fill="#0f1218" stroke="${n.color}" stroke-width="1.6"/>
+              <text x="${nx.toFixed(1)}" y="${(ny + 3).toFixed(1)}" text-anchor="middle" fill="${n.color}" font-size="7.5" font-family="monospace" font-weight="700">${n.short}</text>
+            </g>
+          `;
+        });
+
+        html += `
+          <circle cx="${cx}" cy="${cy}" r="14" fill="rgba(52,211,153,0.18)" stroke="#34d399" stroke-width="2"/>
+          <text x="${cx}" y="${cy + 3}" text-anchor="middle" fill="#ffffff" font-size="8" font-family="monospace" font-weight="700">${radio.short}</text>
+        `;
+        svg.innerHTML = html;
+
+        svg.querySelectorAll('.radar-node').forEach(el => {
+          el.addEventListener('click', () => openNodeModal(el.dataset.nodeId));
+        });
       }
 
       function renderRecentConnected() {
@@ -760,16 +674,17 @@
         container.innerHTML = localRadios.map((r, idx) => {
           const active = idx === activeRadioIndex;
           return `
-            <button data-radio-idx="${idx}" class="recent-radio-btn shrink-0 w-56 text-left p-3 rounded-xl border transition ${active ? 'bg-mesh-elevated border-mesh-green/60' : 'bg-mesh-surface border-mesh-border hover:border-slate-500'}">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-mono font-bold ${active ? 'bg-mesh-green/20 text-mesh-green border border-mesh-green/50' : 'bg-mesh-bg text-slate-300 border border-mesh-border'}">${r.short}</span>
-                  <div class="min-w-0">
-                    <div class="text-xs font-semibold text-white truncate">${r.name}</div>
-                    <div class="text-[10px] font-mono text-slate-400">${r.transport} • ${r.lastConn}</div>
-                  </div>
+            <button data-radio-idx="${idx}" class="recent-radio-btn w-full text-left px-3.5 py-2.5 rounded-2xl border transition flex items-center justify-between ${active ? 'bg-cockpit-emerald/[0.08] border-cockpit-emerald/45' : 'bg-black/30 border-white/[0.07] hover:bg-white/[0.04]'}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-8 h-8 rounded-xl flex items-center justify-center text-[11px] font-mono font-bold ${active ? 'bg-cockpit-emerald/20 text-cockpit-emerald' : 'bg-white/[0.06] text-slate-300'}">${r.short}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white truncate">${r.name}</div>
+                  <div class="text-[10px] font-mono text-slate-400">${r.transport} • ${r.lastConn}</div>
                 </div>
-                <span class="text-[10px] font-mono ${active ? 'text-mesh-green' : 'text-slate-400'}">${r.battery}%</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[11px] font-mono tabular-nums ${active ? 'text-cockpit-emerald' : 'text-slate-400'}">${r.battery}%</span>
+                <span class="w-2 h-2 rounded-full ${active ? 'bg-cockpit-emerald' : 'bg-slate-600'}"></span>
               </div>
             </button>
           `;
@@ -780,6 +695,7 @@
             activeRadioIndex = Number(btn.dataset.radioIdx);
             localRadios.forEach((r, i) => { r.lastConn = i === activeRadioIndex ? 'Active now' : (i === 1 ? '2h ago' : 'Yesterday'); });
             renderMySignal();
+            renderHopRadar();
             renderRecentConnected();
             renderNodesLists();
             if (leafletMap) updateMapMarkers();
@@ -790,38 +706,37 @@
 
       function nodeCardHTML(node, isFlash) {
         const radio = localRadios[activeRadioIndex];
-        const dist = haversineMiles(radio.lat, radio.lng, node.lat, node.lng);
+        const hasCoords = radio.lat != null && radio.lng != null && node.lat != null && node.lng != null;
+        const dist = hasCoords ? haversineMiles(radio.lat, radio.lng, node.lat, node.lng) : null;
         const sig = signalLevel(node.rssi);
         return `
-          <div data-node-id="${node.id}" class="node-row p-3.5 sm:px-4 hover:bg-mesh-elevated/40 transition cursor-pointer ${isFlash ? 'flash-update' : ''}">
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-start gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-full flex items-center justify-center font-mono font-bold text-xs shrink-0 border-2" style="border-color:${node.color}; background:${node.color}1a; color:${node.color}">${node.short}</div>
+          <div data-node-id="${node.id}" class="node-row rounded-2xl bg-black/35 border border-white/[0.07] hover:border-white/[0.18] p-3.5 transition cursor-pointer flex flex-col justify-between gap-3 ${isFlash ? 'flash-update' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-9 h-9 rounded-xl flex items-center justify-center font-mono font-bold text-xs shrink-0 border" style="border-color:${node.color}55; background:${node.color}14; color:${node.color}">${node.short}</span>
                 <div class="min-w-0">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-sm font-semibold text-white truncate">${node.name}</span>
-                    ${hopBadgeHTML(node.hops)}
-                  </div>
-                  <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">${node.id} • ${node.hw}</div>
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] text-slate-300">
-                    <span class="inline-flex items-center gap-1">
-                      <i data-lucide="map-pin" class="w-3 h-3 text-mesh-cyan"></i>
-                      <span>${node.place}</span>
-                      <span class="font-mono text-slate-500">(${node.lat.toFixed(3)}, ${node.lng.toFixed(3)})</span>
-                    </span>
-                    <span class="font-mono text-slate-400">${dist} mi</span>
-                  </div>
+                  <div class="text-sm font-semibold text-white truncate">${node.name}</div>
+                  <div class="text-[10px] font-mono text-slate-500 truncate">${node.id} • ${node.hw}</div>
                 </div>
               </div>
+              ${hopBadgeHTML(node.hops)}
+            </div>
 
-              <div class="text-right shrink-0 flex flex-col items-end">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-xs font-mono font-bold ${sig.color}">${node.rssi} dBm</span>
-                  <div class="flex items-end gap-0.5 h-4">${renderBarsHTML(node.rssi)}</div>
-                </div>
-                <div class="text-[11px] font-mono text-slate-400 mt-0.5">SNR ${node.snr >= 0 ? '+' : ''}${node.snr.toFixed(1)} dB</div>
-                <div class="text-[10px] font-mono text-slate-500 mt-1">${formatAge(node.lastHeardSec)}</div>
+            <div class="flex items-center justify-between gap-2 bg-white/[0.025] rounded-xl px-3 py-2 border border-white/[0.05]">
+              <div>
+                <div class="text-sm font-mono font-bold tabular-nums ${sig.color}">${node.rssi} dBm</div>
+                <div class="text-[10px] font-mono text-slate-400 tabular-nums">SNR ${node.snr >= 0 ? '+' : ''}${node.snr.toFixed(1)} dB</div>
               </div>
+              ${renderLedMeterHTML(node.rssi)}
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+              <span class="inline-flex items-center gap-1 truncate text-slate-300">
+                <i data-lucide="map-pin" class="w-3 h-3 text-cockpit-cyan shrink-0"></i>
+                <span class="truncate">${node.place}</span>
+                ${dist !== null ? `<span class="font-mono text-slate-500 tabular-nums">• ${dist} mi</span>` : ''}
+              </span>
+              <span class="font-mono text-[10px] text-slate-500 shrink-0 tabular-nums">${formatAge(node.lastHeardSec)}</span>
             </div>
           </div>
         `;
@@ -836,10 +751,8 @@
         if (hopFilter === '1+') activeList = activeList.filter(n => n.hops >= 1);
         if (q) {
           activeList = activeList.filter(n =>
-            n.name.toLowerCase().includes(q) ||
-            n.short.toLowerCase().includes(q) ||
-            n.id.toLowerCase().includes(q) ||
-            n.place.toLowerCase().includes(q)
+            n.name.toLowerCase().includes(q) || n.short.toLowerCase().includes(q) ||
+            n.id.toLowerCase().includes(q) || n.place.toLowerCase().includes(q)
           );
         }
 
@@ -849,11 +762,9 @@
 
         document.getElementById('seen-count-badge').textContent = activeList.length;
         const seenEl = document.getElementById('currently-seen-list');
-        if (activeList.length === 0) {
-          seenEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No currently seen nodes match your filter.</div>`;
-        } else {
-          seenEl.innerHTML = activeList.map(n => nodeCardHTML(n, flashIds.has(n.id))).join('');
-        }
+        seenEl.innerHTML = activeList.length === 0
+          ? `<div class="col-span-full p-8 text-center text-xs text-slate-400">No currently seen nodes match your filter.</div>`
+          : activeList.map(n => nodeCardHTML(n, flashIds.has(n.id))).join('');
 
         document.getElementById('offline-count-badge').textContent = offlineList.length;
         const offEl = document.getElementById('offline-nodes-list');
@@ -872,386 +783,30 @@
         document.querySelectorAll('.hop-filter-btn').forEach(btn => {
           const active = btn.dataset.hopFilter === hopFilter;
           btn.className = active
-            ? 'hop-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium border bg-mesh-green/15 text-mesh-green border-mesh-green/40 transition'
-            : 'hop-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium border bg-mesh-bg text-slate-400 border-mesh-border hover:text-slate-200 transition';
+            ? 'hop-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-cockpit-emerald/20 text-cockpit-emerald transition'
+            : 'hop-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-400 hover:text-slate-200 transition';
         });
       }
 
-      // ---------- Active Polling Engine ----------
-      function runPoll(manual = false) {
-        if (bleConnected) {
-          drainFromRadio();
-          pollCountdownSec = Math.round(pollIntervalMs / 1000);
-          updatePollStatusText();
-          return;
-        }
-        const radio = localRadios[activeRadioIndex];
-        const rssiDelta = Math.round((Math.random() - 0.5) * 4);
-        const snrDelta = Number(((Math.random() - 0.5) * 1.2).toFixed(1));
-        radio.rssi = Math.min(-60, Math.max(-110, radio.rssi + rssiDelta));
-        radio.snr = Number(Math.min(13, Math.max(-10, radio.snr + snrDelta)).toFixed(1));
-        radio.chUtil = Number(Math.min(40, Math.max(4, radio.chUtil + (Math.random() - 0.5) * 1.5)).toFixed(1));
-        rxCount += Math.floor(Math.random() * 4) + 1;
-
-        const now = new Date();
-        const label = now.toTimeString().slice(0, 5);
-        signalHistory.push({ t: label, rssi: radio.rssi, snr: radio.snr });
-        if (signalHistory.length > 24) signalHistory.shift();
-
-        const flashIds = new Set();
-        meshNodes.forEach(n => {
-          if (!n.active) {
-            n.lastHeardSec += Math.round(pollIntervalMs / 1000);
-            return;
-          }
-          if (manual || Math.random() > 0.3) {
-            n.rssi = Math.min(-58, Math.max(-116, n.rssi + Math.round((Math.random() - 0.5) * 4)));
-            n.snr = Number(Math.min(13, Math.max(-12, n.snr + (Math.random() - 0.5) * 1.0)).toFixed(1));
-            n.lastHeardSec = Math.floor(Math.random() * 3) + 1;
-            flashIds.add(n.id);
-          } else {
-            n.lastHeardSec += Math.round(pollIntervalMs / 1000);
-          }
-        });
-
-        pollCountdownSec = Math.round(pollIntervalMs / 1000);
-        renderMySignal();
-        renderNodesLists(flashIds);
-        updateChart();
-        if (leafletMap && currentTab === 'map') updateMapMarkers();
-        const pktEl = document.getElementById('pkt-counters');
-        if (pktEl) pktEl.textContent = `${rxCount.toLocaleString()} RX / ${txCount.toLocaleString()} TX`;
-        updatePollStatusText();
-      }
-
-      function updatePollStatusText() {
-        const el = document.getElementById('poll-status-text');
-        const dot = document.getElementById('active-poll-dot');
-        if (!isPolling) {
-          el.textContent = 'Polling paused • Tap Resume or Poll Now';
-          dot.classList.remove('bg-mesh-green', 'poll-dot');
-          dot.classList.add('bg-mesh-amber');
-        } else {
-          el.textContent = `Polling every ${pollIntervalMs / 1000}s • Next in ${pollCountdownSec}s`;
-          dot.classList.remove('bg-mesh-amber');
-          dot.classList.add('bg-mesh-green', 'poll-dot');
-        }
-      }
-
-      function restartPollingTimers() {
-        clearInterval(pollTimer);
-        clearInterval(countdownTimer);
-        if (!isPolling) {
-          updatePollStatusText();
-          return;
-        }
-        pollCountdownSec = Math.round(pollIntervalMs / 1000);
-        updatePollStatusText();
-        pollTimer = setInterval(() => runPoll(false), pollIntervalMs);
-        countdownTimer = setInterval(() => {
-          if (!isPolling) return;
-          pollCountdownSec = pollCountdownSec > 1 ? pollCountdownSec - 1 : Math.round(pollIntervalMs / 1000);
-          updatePollStatusText();
-        }, 1000);
-      }
-
-      // ---------- Modal ----------
-      function openNodeModal(nodeId) {
-        const node = meshNodes.find(n => n.id === nodeId);
-        if (!node) return;
-        selectedNodeId = nodeId;
-        const radio = localRadios[activeRadioIndex];
-        const shortEl = document.getElementById('modal-short');
-        shortEl.textContent = node.short;
-        shortEl.style.borderColor = node.color;
-        shortEl.style.background = `${node.color}1a`;
-        shortEl.style.color = node.color;
-
-        document.getElementById('modal-name').textContent = node.name;
-        document.getElementById('modal-sub').textContent = `${node.id} • ${node.hw}`;
-        document.getElementById('modal-rssi').textContent = `${node.rssi} dBm`;
-        document.getElementById('modal-snr').textContent = `SNR ${node.snr >= 0 ? '+' : ''}${node.snr.toFixed(1)} dB`;
-        document.getElementById('modal-hops').textContent = node.hops === 0 ? 'Direct' : `${node.hops} ${node.hops === 1 ? 'hop' : 'hops'}`;
-        document.getElementById('modal-hop-desc').textContent = node.hops === 0 ? '0 hops away' : 'Relayed';
-        document.getElementById('modal-dist').textContent = `${haversineMiles(radio.lat, radio.lng, node.lat, node.lng)} mi`;
-        document.getElementById('modal-heard').textContent = formatAge(node.lastHeardSec);
-        document.getElementById('modal-place').textContent = node.place;
-        document.getElementById('modal-coords').textContent = `${node.lat.toFixed(4)}, ${node.lng.toFixed(4)}`;
-        document.getElementById('modal-battery').textContent = node.battery;
-        document.getElementById('modal-traceroute-box').classList.add('hidden');
-
-        const modal = document.getElementById('node-modal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function closeNodeModal() {
-        const modal = document.getElementById('node-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-
-      // ---------- Map ----------
-      function initMap() {
-        if (leafletMap || !window.L) return;
-        leafletMap = L.map('mesh-map', { zoomControl: true }).setView([41.298, -89.138], 11);
-        L.tileLayer('https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 16,
-          attribution: 'Esri'
-        }).addTo(leafletMap);
-        L.tileLayer('https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 16
-        }).addTo(leafletMap);
-        mapLayersGroup = L.layerGroup().addTo(leafletMap);
-        updateMapMarkers();
-      }
-
-      function updateMapMarkers() {
-        if (!leafletMap || !mapLayersGroup) return;
-        mapLayersGroup.clearLayers();
-        const radio = localRadios[activeRadioIndex];
-
-        // Local node marker
-        const localMarker = L.circleMarker([radio.lat, radio.lng], {
-          radius: 9,
-          color: '#67ea94',
-          fillColor: '#67ea94',
-          fillOpacity: 0.9,
-          weight: 2
-        }).bindPopup(`<strong>${radio.name} (You)</strong><br/>${radio.id} • ${radio.rssi} dBm`);
-        mapLayersGroup.addLayer(localMarker);
-
-        // Seen & offline nodes
-        meshNodes.forEach(n => {
-          if (n.active) {
-            const lineColor = n.hops === 0 ? '#67ea94' : '#a78bfa';
-            L.polyline([[radio.lat, radio.lng], [n.lat, n.lng]], {
-              color: lineColor,
-              weight: n.hops === 0 ? 2 : 1.5,
-              opacity: 0.65,
-              dashArray: n.hops === 0 ? null : '5, 6'
-            }).addTo(mapLayersGroup);
-          }
-
-          const marker = L.circleMarker([n.lat, n.lng], {
-            radius: n.active ? 7 : 5,
-            color: n.color,
-            fillColor: n.color,
-            fillOpacity: n.active ? 0.85 : 0.4,
-            weight: 2
-          }).bindPopup(`
-            <strong>${n.name} (${n.short})</strong><br/>
-            ${n.place} • ${n.hops === 0 ? 'Direct' : n.hops + ' hops'}<br/>
-            ${n.rssi} dBm / SNR ${n.snr.toFixed(1)} dB<br/>
-            Last heard: ${formatAge(n.lastHeardSec)}
-          `);
-          marker._nodeId = n.id;
-          mapLayersGroup.addLayer(marker);
-        });
-      }
-
-      // ---------- Chart ----------
-      function initChart() {
-        if (signalChart || !window.Chart) return;
-        const ctx = document.getElementById('signal-chart').getContext('2d');
-        signalChart = new Chart(ctx, {
-          type: 'line',
-          data: {
-            labels: signalHistory.map(p => p.t),
-            datasets: [
-              {
-                label: 'RSSI (dBm)',
-                data: signalHistory.map(p => p.rssi),
-                borderColor: '#67ea94',
-                backgroundColor: 'rgba(103, 234, 148, 0.12)',
-                tension: 0.35,
-                fill: true,
-                yAxisID: 'y'
-              },
-              {
-                label: 'SNR (dB)',
-                data: signalHistory.map(p => p.snr),
-                borderColor: '#38bdf8',
-                backgroundColor: 'transparent',
-                tension: 0.35,
-                borderDash: [4, 4],
-                yAxisID: 'y1'
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-              legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
-            },
-            scales: {
-              x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1e293b' } },
-              y: {
-                position: 'left',
-                suggestedMin: -115,
-                suggestedMax: -60,
-                ticks: { color: '#67ea94', font: { size: 10 } },
-                grid: { color: '#1e293b' }
-              },
-              y1: {
-                position: 'right',
-                suggestedMin: -12,
-                suggestedMax: 14,
-                ticks: { color: '#38bdf8', font: { size: 10 } },
-                grid: { drawOnChartArea: false }
-              }
-            }
-          }
-        });
-      }
-
-      function updateChart() {
-        const latest = signalHistory[signalHistory.length - 1];
-        const readout = document.getElementById('chart-latest-readout');
-        if (readout && latest) {
-          readout.textContent = `${latest.rssi} dBm / ${latest.snr >= 0 ? '+' : ''}${latest.snr.toFixed(1)} dB`;
-        }
-        if (!signalChart) return;
-        signalChart.data.labels = signalHistory.map(p => p.t);
-        signalChart.data.datasets[0].data = signalHistory.map(p => p.rssi);
-        signalChart.data.datasets[1].data = signalHistory.map(p => p.snr);
-        signalChart.update('none');
-      }
-
-      // ---------- Tabs ----------
-      function switchTab(tab) {
-        currentTab = tab;
-        document.querySelectorAll('.tab-panel').forEach(p => {
-          p.classList.toggle('hidden', p.id !== `tab-${tab}`);
-        });
-        document.querySelectorAll('.nav-btn').forEach(btn => {
-          const active = btn.dataset.tab === tab;
-          btn.classList.toggle('bg-mesh-elevated', active);
-          btn.classList.toggle('text-mesh-green', active);
-          btn.classList.toggle('text-slate-400', !active);
-        });
-        if (tab === 'map') {
-          initMap();
-          setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 80);
-        }
-        if (tab === 'signal') {
-          initChart();
-          updateChart();
-        }
-      }
-
-      // ---------- Event Listeners ----------
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-      });
-
-      document.getElementById('btn-header-connect').addEventListener('click', () => switchTab('connect'));
-
-      document.getElementById('poll-interval-select').addEventListener('change', e => {
-        pollIntervalMs = Number(e.target.value);
-        restartPollingTimers();
-        showToast(`Active polling set to every ${pollIntervalMs / 1000}s`);
-      });
-
-      document.getElementById('btn-toggle-poll').addEventListener('click', () => {
-        isPolling = !isPolling;
-        const btn = document.getElementById('btn-toggle-poll');
-        btn.innerHTML = isPolling
-          ? `<i data-lucide="pause" class="w-3.5 h-3.5 text-mesh-amber"></i><span>Pause</span>`
-          : `<i data-lucide="play" class="w-3.5 h-3.5 text-mesh-green"></i><span>Resume</span>`;
-        restartPollingTimers();
-        if (window.lucide) window.lucide.createIcons();
-      });
-
-      document.getElementById('btn-poll-now').addEventListener('click', () => {
-        runPoll(true);
-        showToast('Polled active mesh nodes');
-      });
-
-      document.getElementById('node-search').addEventListener('input', e => {
-        searchQuery = e.target.value;
-        renderNodesLists();
-      });
-
-      document.querySelectorAll('.hop-filter-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          hopFilter = btn.dataset.hopFilter;
-          updateFilterButtons();
-          renderNodesLists();
-        });
-      });
-
-      document.getElementById('node-sort-select').addEventListener('change', e => {
-        sortMode = e.target.value;
-        renderNodesLists();
-      });
-
-      document.getElementById('btn-toggle-offline').addEventListener('click', () => {
-        offlineExpanded = !offlineExpanded;
-        renderNodesLists();
-      });
-
-      document.getElementById('btn-close-modal').addEventListener('click', closeNodeModal);
-      document.getElementById('node-modal').addEventListener('click', e => {
-        if (e.target.id === 'node-modal') closeNodeModal();
-      });
-
-      document.getElementById('btn-modal-traceroute').addEventListener('click', () => {
-        const node = meshNodes.find(n => n.id === selectedNodeId);
-        if (!node) return;
-        txCount += 1;
-        const box = document.getElementById('modal-traceroute-box');
-        const radio = localRadios[activeRadioIndex];
-        const path = node.hops === 0
-          ? `${radio.short} → ${node.short} (${node.snr.toFixed(1)} dB)`
-          : `${radio.short} → STD1 (+9.8 dB) → ${node.short} (${node.snr.toFixed(1)} dB)`;
-        box.textContent = `Traceroute OK: ${path}`;
-        box.classList.remove('hidden');
-      });
-
-      document.getElementById('btn-modal-map').addEventListener('click', () => {
-        const node = meshNodes.find(n => n.id === selectedNodeId);
-        closeNodeModal();
-        switchTab('map');
-        if (node && leafletMap) {
-          setTimeout(() => {
-            leafletMap.setView([node.lat, node.lng], 13);
-            mapLayersGroup.eachLayer(layer => {
-              if (layer._nodeId === node.id) layer.openPopup();
-            });
-          }, 120);
-        }
-      });
-
-      document.getElementById('btn-map-recenter').addEventListener('click', () => {
-        const radio = localRadios[activeRadioIndex];
-        if (leafletMap) leafletMap.setView([radio.lat, radio.lng], 12);
-      });
-
+      // ---------- Web Bluetooth (Meshtastic GATT + Auto-Retry + Protobuf) ----------
       const MESH_SVC = '6ba1b218-15a8-461f-9fa8-5dcae273eafd';
       const MESH_TORADIO = 'f75c76d2-129e-4dad-a1dd-7866124401e7';
       const MESH_FROMRADIO = '2c55e69e-4993-11ed-b878-0242ac120002';
       const MESH_FROMNUM = 'ed9da18c-a800-4f66-a670-aa7547e34453';
 
-      let bleDevice = null;
-      let bleServer = null;
+      let bleDevice = null, bleServer = null;
       let bleChars = { toRadio: null, fromRadio: null, fromNum: null };
-      let bleConnected = false;
-      let bleDraining = false;
+      let bleConnected = false, bleDraining = false;
 
       function setBleLog(msg, isError = false) {
         const el = document.getElementById('ble-status-log');
         if (!el) return;
         el.textContent = msg;
-        el.className = isError ? 'text-xs font-mono text-mesh-amber' : 'text-xs font-mono text-mesh-green';
+        el.className = isError ? 'text-xs font-mono text-cockpit-amber' : 'text-xs font-mono text-cockpit-emerald';
       }
 
       function readVarint(bytes, offset) {
-        let val = 0;
-        let shift = 0;
-        let pos = offset;
+        let val = 0, shift = 0, pos = offset;
         while (pos < bytes.length) {
           const b = bytes[pos++];
           val |= (b & 0x7f) << shift;
@@ -1261,38 +816,25 @@
         return { val: val >>> 0, next: pos };
       }
 
-      function readSignedVarint32(bytes, offset) {
-        const r = readVarint(bytes, offset);
-        return { val: r.val | 0, next: r.next };
-      }
-
       function decodeProtoFields(bytes) {
         const fields = [];
         let pos = 0;
         while (pos < bytes.length) {
           const tagRes = readVarint(bytes, pos);
           pos = tagRes.next;
-          const fieldNum = tagRes.val >>> 3;
-          const wireType = tagRes.val & 0x07;
+          const fieldNum = tagRes.val >>> 3, wireType = tagRes.val & 0x07;
           if (wireType === 0) {
-            const v = readVarint(bytes, pos);
-            pos = v.next;
+            const v = readVarint(bytes, pos); pos = v.next;
             fields.push({ fieldNum, wireType, val: v.val });
           } else if (wireType === 2) {
-            const lenRes = readVarint(bytes, pos);
-            pos = lenRes.next;
-            const slice = bytes.slice(pos, pos + lenRes.val);
+            const lenRes = readVarint(bytes, pos); pos = lenRes.next;
+            fields.push({ fieldNum, wireType, bytes: bytes.slice(pos, pos + lenRes.val) });
             pos += lenRes.val;
-            fields.push({ fieldNum, wireType, bytes: slice });
           } else if (wireType === 5) {
             const dv = new DataView(bytes.buffer, bytes.byteOffset + pos, 4);
             fields.push({ fieldNum, wireType, u32: dv.getUint32(0, true), i32: dv.getInt32(0, true), f32: dv.getFloat32(0, true) });
             pos += 4;
-          } else if (wireType === 1) {
-            pos += 8;
-          } else {
-            break;
-          }
+          } else if (wireType === 1) { pos += 8; } else break;
         }
         return fields;
       }
@@ -1302,25 +844,16 @@
         const top = decodeProtoFields(bytes);
         const textDec = new TextDecoder();
         for (const f of top) {
-          // Field 3: my_info
           if (f.fieldNum === 3 && f.bytes) {
-            const myF = decodeProtoFields(f.bytes);
-            const numF = myF.find(x => x.fieldNum === 1);
-            if (numF) {
-              const hexId = '!' + numF.val.toString(16).padStart(8, '0');
-              localRadios[activeRadioIndex].id = hexId;
-              renderMySignal();
-            }
+            const numF = decodeProtoFields(f.bytes).find(x => x.fieldNum === 1);
+            if (numF) { localRadios[activeRadioIndex].id = '!' + numF.val.toString(16).padStart(8, '0'); renderMySignal(); }
           }
-          // Field 4: node_info
           if (f.fieldNum === 4 && f.bytes) {
             const nf = decodeProtoFields(f.bytes);
             const numField = nf.find(x => x.fieldNum === 1);
             if (!numField) continue;
             const nodeId = '!' + numField.val.toString(16).padStart(8, '0');
-            let name = nodeId;
-            let short = nodeId.slice(-4).toUpperCase();
-            let hw = 'Meshtastic Node';
+            let name = nodeId, short = nodeId.slice(-4).toUpperCase(), hw = 'Meshtastic Node';
             const userF = nf.find(x => x.fieldNum === 2 && x.bytes);
             if (userF) {
               for (const uf of decodeProtoFields(userF.bytes)) {
@@ -1329,14 +862,16 @@
               }
             }
             const posF = nf.find(x => x.fieldNum === 3 && x.bytes);
-            let lat = localRadios[activeRadioIndex].lat;
-            let lng = localRadios[activeRadioIndex].lng;
+            let rawLat = 0, rawLng = 0;
             if (posF) {
               for (const pf of decodeProtoFields(posF.bytes)) {
-                if (pf.fieldNum === 1 && pf.i32 !== undefined) lat = pf.i32 * 1e-7;
-                if (pf.fieldNum === 2 && pf.i32 !== undefined) lng = pf.i32 * 1e-7;
+                if (pf.fieldNum === 1 && pf.i32 !== undefined) rawLat = pf.i32 * 1e-7;
+                if (pf.fieldNum === 2 && pf.i32 !== undefined) rawLng = pf.i32 * 1e-7;
               }
             }
+            const hasGps = rawLat !== 0 && rawLng !== 0 && Math.abs(rawLat) <= 90 && Math.abs(rawLng) <= 180;
+            const lat = hasGps ? rawLat : null;
+            const lng = hasGps ? rawLng : null;
             const snrF = nf.find(x => x.fieldNum === 4 && x.f32 !== undefined);
             const heardF = nf.find(x => x.fieldNum === 5);
             const hopsF = nf.find(x => x.fieldNum === 7);
@@ -1346,48 +881,25 @@
             const estRssi = Math.round(-95 + snr * 1.8);
 
             if (nodeId === localRadios[activeRadioIndex].id) {
-              localRadios[activeRadioIndex].name = name;
-              localRadios[activeRadioIndex].short = short;
-              localRadios[activeRadioIndex].lat = lat;
-              localRadios[activeRadioIndex].lng = lng;
-              renderMySignal();
-              renderRecentConnected();
+              localRadios[activeRadioIndex].name = name; localRadios[activeRadioIndex].short = short;
+              localRadios[activeRadioIndex].lat = lat; localRadios[activeRadioIndex].lng = lng;
+              renderMySignal(); renderRecentConnected();
             } else {
               const existing = meshNodes.find(n => n.id === nodeId);
               if (existing) {
-                existing.name = name;
-                existing.short = short;
-                existing.snr = snr;
-                existing.rssi = estRssi;
-                existing.hops = hops;
-                existing.lastHeardSec = ageSec;
-                existing.active = ageSec < 900;
-                if (lat !== 0 && lng !== 0) {
-                  existing.lat = lat;
-                  existing.lng = lng;
-                  existing.place = `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
-                }
+                existing.name = name; existing.short = short; existing.snr = snr;
+                existing.rssi = estRssi; existing.hops = hops; existing.lastHeardSec = ageSec; existing.active = ageSec < 900;
+                if (hasGps) { existing.lat = lat; existing.lng = lng; existing.place = `${lat.toFixed(3)}, ${lng.toFixed(3)}`; }
               } else {
                 meshNodes.unshift({
-                  id: nodeId,
-                  short,
-                  name,
-                  hw,
-                  color: hops === 0 ? '#67ea94' : '#38bdf8',
-                  hops,
-                  rssi: estRssi,
-                  snr,
-                  lastHeardSec: ageSec,
-                  active: ageSec < 900,
-                  place: lat !== 0 ? `${lat.toFixed(3)}, ${lng.toFixed(3)}` : 'No GPS fix',
-                  lat: lat || localRadios[activeRadioIndex].lat,
-                  lng: lng || localRadios[activeRadioIndex].lng,
-                  battery: 'BLE Sync'
+                  id: nodeId, short, name, hw, color: hops === 0 ? '#34d399' : '#22d3ee',
+                  hops, rssi: estRssi, snr, lastHeardSec: ageSec, active: ageSec < 900,
+                  place: hasGps ? `${lat.toFixed(3)}, ${lng.toFixed(3)}` : 'No GPS fix',
+                  lat, lng, battery: 'BLE Sync'
                 });
               }
             }
           }
-          // Field 2: MeshPacket (live rx_snr / rx_rssi)
           if (f.fieldNum === 2 && f.bytes) {
             const pf = decodeProtoFields(f.bytes);
             const rxSnr = pf.find(x => x.fieldNum === 8 && x.f32 !== undefined);
@@ -1401,6 +913,7 @@
             }
           }
         }
+        renderHopRadar();
         renderNodesLists();
         if (leafletMap && currentTab === 'map') updateMapMarkers();
       }
@@ -1415,7 +928,7 @@
             handleFromRadioBytes(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
           }
         } catch (err) {
-          // Ignore transient read stop
+          // Transient stop
         } finally {
           bleDraining = false;
         }
@@ -1455,26 +968,291 @@
 
         setBleLog('Subscribing to radio notifications...');
         await bleChars.fromNum.startNotifications();
-        bleChars.fromNum.addEventListener('characteristicvaluechanged', () => {
-          drainFromRadio();
-        });
+        bleChars.fromNum.addEventListener('characteristicvaluechanged', () => drainFromRadio());
 
         bleConnected = true;
         document.getElementById('conn-label').textContent = 'BLE • CONNECTED';
         document.getElementById('btn-ble-disconnect').classList.remove('hidden');
 
+        meshNodes.length = 0;
+        signalHistory.length = 0;
+        localRadios[activeRadioIndex].lat = null;
+        localRadios[activeRadioIndex].lng = null;
+        renderHopRadar();
+        renderNodesLists();
+        if (leafletMap) updateMapMarkers();
         setBleLog('Syncing NodeDB from radio...');
-        // ToRadio { want_config_id = 1 } -> field 3, varint 1 -> [0x18, 0x01]
         const wantConfig = new Uint8Array([0x18, 0x01]);
-        if (bleChars.toRadio.writeValueWithResponse) {
-          await bleChars.toRadio.writeValueWithResponse(wantConfig);
-        } else {
-          await bleChars.toRadio.writeValue(wantConfig);
-        }
+        if (bleChars.toRadio.writeValueWithResponse) await bleChars.toRadio.writeValueWithResponse(wantConfig);
+        else await bleChars.toRadio.writeValue(wantConfig);
         await drainFromRadio();
         setBleLog(`Connected to ${device.name || 'Meshtastic Node'} • Live BLE active`);
         showToast(`Connected to ${device.name || 'Meshtastic Node'}`);
       }
+
+      // ---------- Active Polling ----------
+      function runPoll(manual = false) {
+        if (bleConnected) {
+          drainFromRadio();
+          pollCountdownSec = Math.round(pollIntervalMs / 1000);
+          updatePollStatusText();
+          return;
+        }
+        const radio = localRadios[activeRadioIndex];
+        radio.rssi = Math.min(-60, Math.max(-110, radio.rssi + Math.round((Math.random() - 0.5) * 4)));
+        radio.snr = Number(Math.min(13, Math.max(-10, radio.snr + (Math.random() - 0.5) * 1.2)).toFixed(1));
+        radio.chUtil = Number(Math.min(40, Math.max(4, radio.chUtil + (Math.random() - 0.5) * 1.5)).toFixed(1));
+        rxCount += Math.floor(Math.random() * 4) + 1;
+
+        const now = new Date();
+        signalHistory.push({ t: now.toTimeString().slice(0, 5), rssi: radio.rssi, snr: radio.snr });
+        if (signalHistory.length > 24) signalHistory.shift();
+
+        const flashIds = new Set();
+        meshNodes.forEach(n => {
+          if (!n.active) { n.lastHeardSec += Math.round(pollIntervalMs / 1000); return; }
+          if (manual || Math.random() > 0.3) {
+            n.rssi = Math.min(-58, Math.max(-116, n.rssi + Math.round((Math.random() - 0.5) * 4)));
+            n.snr = Number(Math.min(13, Math.max(-12, n.snr + (Math.random() - 0.5) * 1.0)).toFixed(1));
+            n.lastHeardSec = Math.floor(Math.random() * 3) + 1;
+            flashIds.add(n.id);
+          } else {
+            n.lastHeardSec += Math.round(pollIntervalMs / 1000);
+          }
+        });
+
+        pollCountdownSec = Math.round(pollIntervalMs / 1000);
+        renderMySignal();
+        renderHopRadar();
+        renderNodesLists(flashIds);
+        updateChart();
+        if (leafletMap && currentTab === 'map') updateMapMarkers();
+        const pktEl = document.getElementById('pkt-counters');
+        if (pktEl) pktEl.textContent = `${rxCount.toLocaleString()} RX / ${txCount.toLocaleString()} TX`;
+        updatePollStatusText();
+      }
+
+      function updatePollStatusText() {
+        const el = document.getElementById('poll-status-text');
+        const dot = document.getElementById('active-poll-dot');
+        const bar = document.getElementById('header-sweep-bar');
+        const totalSec = Math.round(pollIntervalMs / 1000);
+        if (!isPolling) {
+          el.textContent = 'Polling paused • Tap Resume or Poll Now';
+          dot.classList.remove('bg-cockpit-emerald', 'beacon');
+          dot.classList.add('bg-cockpit-amber');
+          if (bar) bar.style.width = '0%';
+        } else {
+          el.textContent = `Polling every ${totalSec}s • Next in ${pollCountdownSec}s`;
+          dot.classList.remove('bg-cockpit-amber');
+          dot.classList.add('bg-cockpit-emerald', 'beacon');
+          if (bar) bar.style.width = `${Math.round(((totalSec - pollCountdownSec + 1) / totalSec) * 100)}%`;
+        }
+      }
+
+      function restartPollingTimers() {
+        clearInterval(pollTimer);
+        clearInterval(countdownTimer);
+        if (!isPolling) { updatePollStatusText(); return; }
+        pollCountdownSec = Math.round(pollIntervalMs / 1000);
+        updatePollStatusText();
+        pollTimer = setInterval(() => runPoll(false), pollIntervalMs);
+        countdownTimer = setInterval(() => {
+          if (!isPolling) return;
+          pollCountdownSec = pollCountdownSec > 1 ? pollCountdownSec - 1 : Math.round(pollIntervalMs / 1000);
+          updatePollStatusText();
+        }, 1000);
+      }
+
+      // ---------- Modal ----------
+      function openNodeModal(nodeId) {
+        const node = meshNodes.find(n => n.id === nodeId);
+        if (!node) return;
+        selectedNodeId = nodeId;
+        const radio = localRadios[activeRadioIndex];
+        const shortEl = document.getElementById('modal-short');
+        shortEl.textContent = node.short;
+        shortEl.style.borderColor = `${node.color}66`;
+        shortEl.style.background = `${node.color}18`;
+        shortEl.style.color = node.color;
+
+        document.getElementById('modal-name').textContent = node.name;
+        document.getElementById('modal-sub').textContent = `${node.id} • ${node.hw}`;
+        document.getElementById('modal-rssi').textContent = `${node.rssi} dBm`;
+        document.getElementById('modal-snr').textContent = `SNR ${node.snr >= 0 ? '+' : ''}${node.snr.toFixed(1)} dB`;
+        document.getElementById('modal-hops').textContent = node.hops === 0 ? 'Direct' : `${node.hops} ${node.hops === 1 ? 'hop' : 'hops'}`;
+        document.getElementById('modal-hop-desc').textContent = node.hops === 0 ? '0 hops away' : 'Relayed';
+        const modalHasCoords = radio.lat != null && radio.lng != null && node.lat != null && node.lng != null;
+        document.getElementById('modal-dist').textContent = modalHasCoords ? `${haversineMiles(radio.lat, radio.lng, node.lat, node.lng)} mi` : '—';
+        document.getElementById('modal-heard').textContent = formatAge(node.lastHeardSec);
+        document.getElementById('modal-place').textContent = node.place;
+        document.getElementById('modal-coords').textContent = (node.lat != null && node.lng != null) ? `${node.lat.toFixed(4)}, ${node.lng.toFixed(4)}` : 'No GPS fix';
+        document.getElementById('modal-battery').textContent = node.battery;
+        document.getElementById('modal-traceroute-box').classList.add('hidden');
+
+        const modal = document.getElementById('node-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeNodeModal() {
+        const modal = document.getElementById('node-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // ---------- Map & Chart ----------
+      function initMap() {
+        if (leafletMap || !window.L) return;
+        leafletMap = L.map('mesh-map', { zoomControl: true }).setView([41.298, -89.138], 11);
+        L.tileLayer('https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Esri' }).addTo(leafletMap);
+        L.tileLayer('https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }).addTo(leafletMap);
+        mapLayersGroup = L.layerGroup().addTo(leafletMap);
+        updateMapMarkers();
+      }
+
+      function updateMapMarkers() {
+        if (!leafletMap || !mapLayersGroup) return;
+        mapLayersGroup.clearLayers();
+        const radio = localRadios[activeRadioIndex];
+        const hasLocalGps = radio.lat != null && radio.lng != null;
+        const bounds = [];
+
+        if (hasLocalGps) {
+          bounds.push([radio.lat, radio.lng]);
+          L.circleMarker([radio.lat, radio.lng], { radius: 9, color: '#34d399', fillColor: '#34d399', fillOpacity: 0.9, weight: 2 })
+            .bindPopup(`<strong>${radio.name} (You)</strong><br/>${radio.id} • ${radio.rssi} dBm`)
+            .addTo(mapLayersGroup);
+        }
+
+        meshNodes.forEach(n => {
+          if (n.lat == null || n.lng == null) return;
+          bounds.push([n.lat, n.lng]);
+          if (n.active && hasLocalGps) {
+            L.polyline([[radio.lat, radio.lng], [n.lat, n.lng]], {
+              color: n.hops === 0 ? '#34d399' : '#a78bfa', weight: n.hops === 0 ? 2 : 1.5, opacity: 0.65, dashArray: n.hops === 0 ? null : '5, 6'
+            }).addTo(mapLayersGroup);
+          }
+          const marker = L.circleMarker([n.lat, n.lng], {
+            radius: n.active ? 7 : 5, color: n.color, fillColor: n.color, fillOpacity: n.active ? 0.85 : 0.4, weight: 2
+          }).bindPopup(`<strong>${n.name} (${n.short})</strong><br/>${n.place} • ${n.hops === 0 ? 'Direct' : n.hops + ' hops'}<br/>${n.rssi} dBm / SNR ${n.snr.toFixed(1)} dB<br/>Last heard: ${formatAge(n.lastHeardSec)}`);
+          marker._nodeId = n.id;
+          mapLayersGroup.addLayer(marker);
+        });
+
+        if (bleConnected && bounds.length > 0) {
+          leafletMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
+        }
+      }
+
+      function initChart() {
+        if (signalChart || !window.Chart) return;
+        const ctx = document.getElementById('signal-chart').getContext('2d');
+        signalChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: signalHistory.map(p => p.t),
+            datasets: [
+              { label: 'RSSI (dBm)', data: signalHistory.map(p => p.rssi), borderColor: '#34d399', backgroundColor: 'rgba(52, 211, 153, 0.14)', tension: 0.35, fill: true, yAxisID: 'y' },
+              { label: 'SNR (dB)', data: signalHistory.map(p => p.snr), borderColor: '#22d3ee', backgroundColor: 'transparent', tension: 0.35, borderDash: [4, 4], yAxisID: 'y1' }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+              y: { position: 'left', suggestedMin: -115, suggestedMax: -60, ticks: { color: '#34d399', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+              y1: { position: 'right', suggestedMin: -12, suggestedMax: 14, ticks: { color: '#22d3ee', font: { size: 10 } }, grid: { drawOnChartArea: false } }
+            }
+          }
+        });
+      }
+
+      function updateChart() {
+        const latest = signalHistory[signalHistory.length - 1];
+        const readout = document.getElementById('chart-latest-readout');
+        if (readout && latest) readout.textContent = `${latest.rssi} dBm / ${latest.snr >= 0 ? '+' : ''}${latest.snr.toFixed(1)} dB`;
+        if (!signalChart) return;
+        signalChart.data.labels = signalHistory.map(p => p.t);
+        signalChart.data.datasets[0].data = signalHistory.map(p => p.rssi);
+        signalChart.data.datasets[1].data = signalHistory.map(p => p.snr);
+        signalChart.update('none');
+      }
+
+      // ---------- Navigation & Listeners ----------
+      function switchTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${tab}`));
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.classList.toggle('bg-white/[0.08]', active);
+          btn.classList.toggle('text-cockpit-emerald', active);
+          btn.classList.toggle('text-slate-400', !active);
+        });
+        if (tab === 'map') { initMap(); setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 80); }
+        if (tab === 'signal') { initChart(); updateChart(); }
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+      document.getElementById('btn-header-connect').addEventListener('click', () => switchTab('connect'));
+
+      document.getElementById('poll-interval-select').addEventListener('change', e => {
+        pollIntervalMs = Number(e.target.value);
+        restartPollingTimers();
+        showToast(`Active polling set to every ${pollIntervalMs / 1000}s`);
+      });
+
+      document.getElementById('btn-toggle-poll').addEventListener('click', () => {
+        isPolling = !isPolling;
+        const btn = document.getElementById('btn-toggle-poll');
+        btn.innerHTML = isPolling
+          ? `<i data-lucide="pause" class="w-3.5 h-3.5 text-cockpit-amber"></i><span>Pause</span>`
+          : `<i data-lucide="play" class="w-3.5 h-3.5 text-cockpit-emerald"></i><span>Resume</span>`;
+        restartPollingTimers();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      document.getElementById('btn-poll-now').addEventListener('click', () => { runPoll(true); showToast('Polled active mesh nodes'); });
+      document.getElementById('node-search').addEventListener('input', e => { searchQuery = e.target.value; renderNodesLists(); });
+
+      document.querySelectorAll('.hop-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => { hopFilter = btn.dataset.hopFilter; updateFilterButtons(); renderNodesLists(); });
+      });
+
+      document.getElementById('node-sort-select').addEventListener('change', e => { sortMode = e.target.value; renderNodesLists(); });
+      document.getElementById('btn-toggle-offline').addEventListener('click', () => { offlineExpanded = !offlineExpanded; renderNodesLists(); });
+      document.getElementById('btn-close-modal').addEventListener('click', closeNodeModal);
+      document.getElementById('node-modal').addEventListener('click', e => { if (e.target.id === 'node-modal') closeNodeModal(); });
+
+      document.getElementById('btn-modal-traceroute').addEventListener('click', () => {
+        const node = meshNodes.find(n => n.id === selectedNodeId);
+        if (!node) return;
+        txCount += 1;
+        const box = document.getElementById('modal-traceroute-box');
+        const radio = localRadios[activeRadioIndex];
+        box.textContent = node.hops === 0
+          ? `Traceroute OK: ${radio.short} → ${node.short} (${node.snr.toFixed(1)} dB)`
+          : `Traceroute OK: ${radio.short} → STD1 (+9.8 dB) → ${node.short} (${node.snr.toFixed(1)} dB)`;
+        box.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-modal-map').addEventListener('click', () => {
+        const node = meshNodes.find(n => n.id === selectedNodeId);
+        closeNodeModal();
+        switchTab('map');
+        if (node && leafletMap) {
+          setTimeout(() => {
+            leafletMap.setView([node.lat, node.lng], 13);
+            mapLayersGroup.eachLayer(layer => { if (layer._nodeId === node.id) layer.openPopup(); });
+          }, 120);
+        }
+      });
+
+      document.getElementById('btn-map-recenter').addEventListener('click', () => {
+        const radio = localRadios[activeRadioIndex];
+        if (leafletMap) leafletMap.setView([radio.lat, radio.lng], 12);
+      });
 
       document.getElementById('btn-connect-ble').addEventListener('click', async () => {
         try {
@@ -1484,30 +1262,20 @@
             return;
           }
           setBleLog('Opening Bluetooth device picker...');
-          const device = await navigator.bluetooth.requestDevice({
-            filters: [{ services: [MESH_SVC] }],
-            optionalServices: [MESH_SVC]
-          });
+          const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [MESH_SVC] }], optionalServices: [MESH_SVC] });
           await establishMeshtasticBle(device);
         } catch (err) {
-          const msg = err && err.message ? err.message : 'Connection failed';
-          setBleLog(`BLE error: ${msg}. Make sure Meshtastic app is disconnected.`, true);
-          showToast('BLE connect failed — see status log in Connect tab.');
+          setBleLog(`BLE error: ${err && err.message ? err.message : 'Connection failed'}. Make sure Meshtastic app is disconnected.`, true);
+          showToast('BLE connect failed — see status log in Radio Link tab.');
         }
       });
 
       document.getElementById('btn-ble-reconnect').addEventListener('click', async () => {
         try {
-          if (bleDevice) {
-            await establishMeshtasticBle(bleDevice);
-            return;
-          }
+          if (bleDevice) { await establishMeshtasticBle(bleDevice); return; }
           if (navigator.bluetooth && navigator.bluetooth.getDevices) {
             const devs = await navigator.bluetooth.getDevices();
-            if (devs && devs.length > 0) {
-              await establishMeshtasticBle(devs[0]);
-              return;
-            }
+            if (devs && devs.length > 0) { await establishMeshtasticBle(devs[0]); return; }
           }
           showToast('No paired device cached — tap Web Bluetooth first.');
         } catch (err) {
@@ -1517,9 +1285,7 @@
       });
 
       document.getElementById('btn-ble-disconnect').addEventListener('click', () => {
-        if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
-          bleDevice.gatt.disconnect();
-        }
+        if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
         bleConnected = false;
         document.getElementById('btn-ble-disconnect').classList.add('hidden');
         document.getElementById('conn-label').textContent = 'BLE • LIVE';
@@ -1528,10 +1294,7 @@
 
       document.getElementById('btn-connect-usb').addEventListener('click', async () => {
         try {
-          if (!navigator.serial) {
-            showToast('Web Serial unavailable here — using Live Mesh Sim.');
-            return;
-          }
+          if (!navigator.serial) { showToast('Web Serial unavailable here — using Live Mesh Sim.'); return; }
           await navigator.serial.requestPort();
           document.getElementById('conn-label').textContent = 'USB • READY';
           showToast('USB Serial port selected');
@@ -1550,13 +1313,12 @@
 
       document.getElementById('btn-flash-check').addEventListener('click', () => {
         const board = document.getElementById('fw-board-select').value;
-        const label = board === 'p1-pro' ? 'Seeed P1-Pro' : 'Wio Tracker L1 Pro';
-        showToast(`${label} ready — double-tap reset to enter UF2 bootloader.`);
+        showToast(`${board === 'p1-pro' ? 'Seeed P1-Pro' : 'Wio Tracker L1 Pro'} ready — double-tap reset for UF2 bootloader.`);
       });
 
-      // ---------- Init ----------
       updateFilterButtons();
       renderMySignal();
+      renderHopRadar();
       renderRecentConnected();
       renderNodesLists();
       switchTab('nodes');
