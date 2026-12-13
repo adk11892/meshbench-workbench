@@ -187,11 +187,14 @@
         </div>
 
         <!-- Tile 2: Interactive Hop Constellation Radar -->
-        <div class="bento rounded-3xl p-5">
+        <div id="hop-constellation-card" class="bento rounded-3xl p-5 cursor-pointer hover:border-white/[0.16] transition">
           <div class="flex items-center justify-between mb-2">
             <div>
               <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400">Live Topology</div>
-              <h2 class="text-sm font-semibold text-white">Hop Constellation</h2>
+              <h2 class="text-sm font-semibold text-white flex items-center gap-1.5">
+                Hop Constellation
+                <i data-lucide="maximize-2" class="w-3 h-3 text-slate-400"></i>
+              </h2>
             </div>
             <div class="flex items-center gap-2 text-[10px] font-mono text-slate-400">
               <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cockpit-emerald"></span>0H</span>
@@ -605,6 +608,28 @@
     </button>
   </nav>
 
+  <!-- Expanded Hop Constellation Modal -->
+  <div id="constellation-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-5">
+    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto bento rounded-3xl p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400">Expanded RF Topology</div>
+          <h3 class="text-base sm:text-lg font-bold text-white">Hop Constellation &amp; Link Details</h3>
+        </div>
+        <button id="btn-close-constellation" aria-label="Close constellation" class="p-2 rounded-xl hover:bg-white/[0.08] text-slate-400 hover:text-white transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="bg-black/45 rounded-2xl border border-white/[0.07] p-2 sm:p-3 flex items-center justify-center">
+        <svg id="hop-radar-large-svg" viewBox="0 0 440 340" class="w-full max-h-[340px]"></svg>
+      </div>
+
+      <div id="constellation-stats-row" class="grid grid-cols-3 gap-2.5 text-center"></div>
+      <div id="constellation-nodes-list" class="space-y-2 max-h-56 overflow-y-auto"></div>
+    </div>
+  </div>
+
   <!-- Node Detail Modal -->
   <div id="node-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4">
     <div class="w-full sm:max-w-md bento rounded-t-3xl sm:rounded-3xl p-5 space-y-4">
@@ -886,8 +911,99 @@
         svg.innerHTML = html;
 
         svg.querySelectorAll('.radar-node').forEach(el => {
-          el.addEventListener('click', () => openNodeModal(el.dataset.nodeId));
+          el.addEventListener('click', e => {
+            e.stopPropagation();
+            openNodeModal(el.dataset.nodeId);
+          });
         });
+
+        const largeModal = document.getElementById('constellation-modal');
+        if (largeModal && !largeModal.classList.contains('hidden')) renderLargeConstellation();
+      }
+
+      function renderLargeConstellation() {
+        const svg = document.getElementById('hop-radar-large-svg');
+        const statsEl = document.getElementById('constellation-stats-row');
+        const listEl = document.getElementById('constellation-nodes-list');
+        if (!svg) return;
+
+        const cx = 220, cy = 170;
+        const radio = localRadios[activeRadioIndex];
+        const nodes = meshNodes.filter(n => n.active);
+        const directCount = nodes.filter(n => n.hops === 0).length;
+        const relayCount = nodes.filter(n => n.hops >= 1).length;
+
+        let html = `
+          <circle cx="${cx}" cy="${cy}" r="62" fill="none" stroke="rgba(52,211,153,0.22)" stroke-dasharray="4 4"/>
+          <text x="${cx}" y="${cy - 66}" text-anchor="middle" fill="#34d399" font-size="9" font-family="monospace">0H DIRECT</text>
+          <circle cx="${cx}" cy="${cy}" r="110" fill="none" stroke="rgba(34,211,238,0.2)" stroke-dasharray="4 4"/>
+          <text x="${cx}" y="${cy - 114}" text-anchor="middle" fill="#22d3ee" font-size="9" font-family="monospace">1H RELAY</text>
+          <circle cx="${cx}" cy="${cy}" r="154" fill="none" stroke="rgba(167,139,250,0.18)" stroke-dasharray="4 4"/>
+          <text x="${cx}" y="${cy - 158}" text-anchor="middle" fill="#a78bfa" font-size="9" font-family="monospace">2H+ RELAY</text>
+        `;
+
+        nodes.forEach((n, idx) => {
+          const r = n.hops === 0 ? 64 : (n.hops === 1 ? 110 : 150);
+          const angle = ((idx / Math.max(nodes.length, 1)) * Math.PI * 2) - Math.PI / 2;
+          const nx = cx + r * Math.cos(angle);
+          const ny = cy + r * Math.sin(angle);
+          const sigTxt = n.rssi != null ? `${n.rssi}dBm` : `${n.snr >= 0 ? '+' : ''}${n.snr.toFixed(1)}dB`;
+          html += `
+            <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${n.color}" stroke-opacity="0.4" stroke-width="1.5" ${n.hops > 0 ? 'stroke-dasharray="4 4"' : ''} />
+            <g class="large-radar-node cursor-pointer" data-node-id="${n.id}">
+              <circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="18" fill="#0f1218" stroke="${n.color}" stroke-width="2"/>
+              <text x="${nx.toFixed(1)}" y="${(ny + 1).toFixed(1)}" text-anchor="middle" fill="${n.color}" font-size="9.5" font-family="monospace" font-weight="700">${n.short}</text>
+              <text x="${nx.toFixed(1)}" y="${(ny + 11).toFixed(1)}" text-anchor="middle" fill="#94a3b8" font-size="7" font-family="monospace">${sigTxt}</text>
+            </g>
+          `;
+        });
+
+        html += `
+          <circle cx="${cx}" cy="${cy}" r="24" fill="rgba(52,211,153,0.18)" stroke="#34d399" stroke-width="2.5"/>
+          <text x="${cx}" y="${cy + 3}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-family="monospace" font-weight="700">${radio.short}</text>
+        `;
+        svg.innerHTML = html;
+
+        svg.querySelectorAll('.large-radar-node').forEach(el => {
+          el.addEventListener('click', () => {
+            document.getElementById('constellation-modal').classList.add('hidden');
+            document.getElementById('constellation-modal').classList.remove('flex');
+            openNodeModal(el.dataset.nodeId);
+          });
+        });
+
+        if (statsEl) {
+          statsEl.innerHTML = `
+            <div class="bg-black/40 rounded-2xl p-2.5 border border-white/[0.06]"><div class="text-[10px] text-slate-400 uppercase">Active Seen</div><div class="text-sm font-mono font-bold text-white">${nodes.length}</div></div>
+            <div class="bg-black/40 rounded-2xl p-2.5 border border-white/[0.06]"><div class="text-[10px] text-slate-400 uppercase">0H Direct</div><div class="text-sm font-mono font-bold text-cockpit-emerald">${directCount}</div></div>
+            <div class="bg-black/40 rounded-2xl p-2.5 border border-white/[0.06]"><div class="text-[10px] text-slate-400 uppercase">1H+ Relayed</div><div class="text-sm font-mono font-bold text-cockpit-cyan">${relayCount}</div></div>
+          `;
+        }
+
+        if (listEl) {
+          listEl.innerHTML = nodes.length === 0
+            ? `<div class="text-center text-xs text-slate-400 py-4">No active nodes in topology yet.</div>`
+            : nodes.map(n => `
+              <div data-node-id="${n.id}" class="constellation-list-row flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/35 border border-white/[0.06] hover:border-white/[0.16] cursor-pointer text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="font-mono font-bold px-1.5 py-0.5 rounded bg-white/[0.05]" style="color:${n.color}">${n.short}</span>
+                  <span class="font-semibold text-white truncate">${n.name}</span>
+                  <span class="text-[10px] font-mono text-slate-400">${n.viaMqtt ? 'MQTT' : 'LoRa'}</span>
+                </div>
+                <div class="font-mono text-[11px] text-slate-300 shrink-0">
+                  ${n.hops}H • ${n.rssi != null ? n.rssi + ' dBm' : 'SNR ' + n.snr.toFixed(1) + ' dB'} • ${formatAge(n.lastHeardSec)}
+                </div>
+              </div>
+            `).join('');
+
+          listEl.querySelectorAll('.constellation-list-row').forEach(row => {
+            row.addEventListener('click', () => {
+              document.getElementById('constellation-modal').classList.add('hidden');
+              document.getElementById('constellation-modal').classList.remove('flex');
+              openNodeModal(row.dataset.nodeId);
+            });
+          });
+        }
       }
 
       function renderRecentConnected() {
@@ -1787,6 +1903,24 @@
 
       document.getElementById('node-sort-select').addEventListener('change', e => { sortMode = e.target.value; renderNodesLists(); });
       document.getElementById('btn-toggle-offline').addEventListener('click', () => { offlineExpanded = !offlineExpanded; renderNodesLists(); });
+      document.getElementById('hop-constellation-card').addEventListener('click', () => {
+        const m = document.getElementById('constellation-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+        renderLargeConstellation();
+      });
+      document.getElementById('btn-close-constellation').addEventListener('click', () => {
+        const m = document.getElementById('constellation-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+      document.getElementById('constellation-modal').addEventListener('click', e => {
+        if (e.target.id === 'constellation-modal') {
+          e.target.classList.add('hidden');
+          e.target.classList.remove('flex');
+        }
+      });
+
       document.getElementById('btn-close-modal').addEventListener('click', closeNodeModal);
       document.getElementById('node-modal').addEventListener('click', e => { if (e.target.id === 'node-modal') closeNodeModal(); });
 
