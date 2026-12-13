@@ -770,16 +770,14 @@
 
       function signalLevel(rssi, snr = null) {
         if (rssi == null) {
-          if (snr == null) return { segs: 5, label: 'SYNCED', color: 'text-slate-300', hex: '#94a3b8' };
-          if (snr >= 5) return { segs: 8, label: 'GOOD', color: 'text-cockpit-emerald', hex: '#34d399' };
-          if (snr >= 0) return { segs: 6, label: 'FAIR', color: 'text-cockpit-cyan', hex: '#22d3ee' };
-          if (snr >= -6) return { segs: 4, label: 'WEAK', color: 'text-cockpit-amber', hex: '#fbbf24' };
-          return { segs: 2, label: 'EDGE', color: 'text-cockpit-rose', hex: '#fb7185' };
+          if (snr == null) return { segs: 5, label: 'SYNCED', color: 'text-slate-300', bg: 'bg-white/[0.06]', hex: '#94a3b8' };
+          if (snr >= 2) return { segs: 9, label: 'GOOD', color: 'text-cockpit-emerald', bg: 'bg-cockpit-emerald/15', hex: '#34d399' };
+          if (snr >= -5) return { segs: 6, label: 'OK', color: 'text-cockpit-amber', bg: 'bg-cockpit-amber/15', hex: '#fbbf24' };
+          return { segs: 3, label: 'POOR', color: 'text-cockpit-rose', bg: 'bg-cockpit-rose/15', hex: '#fb7185' };
         }
-        if (rssi >= -82) return { segs: 8, label: 'GOOD', color: 'text-cockpit-emerald', hex: '#34d399' };
-        if (rssi >= -98) return { segs: 6, label: 'FAIR', color: 'text-cockpit-cyan', hex: '#22d3ee' };
-        if (rssi >= -108) return { segs: 4, label: 'WEAK', color: 'text-cockpit-amber', hex: '#fbbf24' };
-        return { segs: 2, label: 'EDGE', color: 'text-cockpit-rose', hex: '#fb7185' };
+        if (rssi >= -88) return { segs: 9, label: 'GOOD', color: 'text-cockpit-emerald', bg: 'bg-cockpit-emerald/15', hex: '#34d399' };
+        if (rssi >= -104) return { segs: 6, label: 'OK', color: 'text-cockpit-amber', bg: 'bg-cockpit-amber/15', hex: '#fbbf24' };
+        return { segs: 3, label: 'POOR', color: 'text-cockpit-rose', bg: 'bg-cockpit-rose/15', hex: '#fb7185' };
       }
 
       function renderLedMeterHTML(rssi, snr = null) {
@@ -806,14 +804,24 @@
         document.getElementById('my-node-name').textContent = radio.name;
         document.getElementById('my-node-id').textContent = radio.id;
         document.getElementById('my-node-hw').innerHTML = `${radio.hw} • <span class="text-cockpit-emerald">${radio.battery ? radio.battery + '% (' + radio.voltage + ')' : 'Awaiting BLE sync'}</span>`;
-        document.getElementById('my-rssi').textContent = radio.rssi != null ? radio.rssi : '—';
-        document.getElementById('my-snr').textContent = radio.rssi != null ? `${radio.snr >= 0 ? '+' : ''}${radio.snr.toFixed(1)} dB` : 'Connect BLE';
+        const rssiEl = document.getElementById('my-rssi');
+        rssiEl.textContent = radio.rssi != null ? radio.rssi : '—';
+        rssiEl.className = `text-xl font-bold font-mono tabular-nums leading-none ${radio.rssi != null ? sig.color : 'text-white'}`;
+        const snrEl = document.getElementById('my-snr');
+        snrEl.textContent = radio.rssi != null ? `${radio.snr >= 0 ? '+' : ''}${radio.snr.toFixed(1)} dB` : 'Connect BLE';
+        snrEl.className = `font-mono font-semibold tabular-nums ${radio.rssi != null ? sig.color : 'text-slate-400'}`;
         document.getElementById('my-ch-util').textContent = `${(radio.chUtil || 0).toFixed(1)}%`;
         document.getElementById('my-air-util').textContent = `${(radio.airUtil || 0).toFixed(1)}%`;
         document.getElementById('my-noise').textContent = `${radio.noise || -118}`;
         const qBadge = document.getElementById('my-quality-badge');
         qBadge.textContent = radio.rssi != null ? sig.label : (bleConnected ? 'SYNCED' : 'CACHED');
-        qBadge.className = `text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-white/[0.06] ${sig.color}`;
+        qBadge.className = `text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full ${sig.bg || 'bg-white/[0.06]'} ${sig.color}`;
+        const shortBadge = document.getElementById('my-node-short');
+        if (shortBadge) {
+          shortBadge.style.borderColor = `${sig.hex}66`;
+          shortBadge.style.backgroundColor = `${sig.hex}1f`;
+          shortBadge.style.color = sig.hex;
+        }
 
         const pct = radio.rssi != null ? Math.min(1, Math.max(0.08, (radio.rssi + 120) / 60)) : 0.12;
         const arc = document.getElementById('my-gauge-arc');
