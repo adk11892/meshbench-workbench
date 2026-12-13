@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MeshBench — RF Telemetry &amp; Mesh Cockpit</title>
+  <title>MeshBench — RF Telemetry &amp; Mesh Dashboard</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -84,7 +84,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <span class="font-bold text-sm sm:text-base tracking-tight text-white">MESHBENCH</span>
-            <span class="hidden sm:inline-block whitespace-nowrap text-[10px] font-mono uppercase tracking-[0.14em] px-2 py-0.5 rounded bg-cockpit-emerald/15 text-cockpit-emerald">RF COCKPIT</span>
+            <span class="hidden sm:inline-block whitespace-nowrap text-[10px] font-mono uppercase tracking-[0.14em] px-2 py-0.5 rounded bg-cockpit-emerald/15 text-cockpit-emerald">RF DASHBOARD</span>
           </div>
           <p class="text-[11px] text-slate-400 font-mono truncate" id="header-node-sub">SLR1 • US 915 MHz • LongFast</p>
         </div>
@@ -93,7 +93,7 @@
       <!-- Desktop Mode Switcher -->
       <nav class="hidden md:flex items-center gap-1 bg-white/[0.03] p-1 rounded-xl border border-white/[0.07]" aria-label="Primary">
         <button data-tab="nodes" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
-          <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Cockpit
+          <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Dashboard
         </button>
         <button data-tab="map" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
           <i data-lucide="map" class="w-3.5 h-3.5"></i> Mesh Map
@@ -115,7 +115,7 @@
 
       <button id="btn-header-connect" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-xs font-mono transition shrink-0">
         <span id="conn-dot" class="w-2 h-2 rounded-full bg-cockpit-emerald beacon"></span>
-        <span id="conn-label" class="text-cockpit-emerald">BLE • LIVE</span>
+        <span id="conn-label" class="text-slate-300">BLE • OFFLINE</span>
       </button>
     </div>
     <!-- Live Poll Sweep Bar -->
@@ -371,7 +371,7 @@
           <span><strong class="text-white">Android tip:</strong> Disconnect or force-stop the official Meshtastic app first—nRF52 radios only accept one BLE connection at a time.</span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button id="btn-connect-ble" class="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-left transition flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-cockpit-cyan/15 border border-cockpit-cyan/35 flex items-center justify-center shrink-0">
               <i data-lucide="bluetooth" class="w-4 h-4 text-cockpit-cyan"></i>
@@ -390,15 +390,7 @@
               <div class="text-[11px] text-slate-400">115200 baud nRF52</div>
             </div>
           </button>
-          <button id="btn-connect-sim" class="p-4 rounded-2xl bg-cockpit-emerald/[0.08] hover:bg-cockpit-emerald/[0.14] border border-cockpit-emerald/35 text-left transition flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-cockpit-emerald/15 border border-cockpit-emerald/35 flex items-center justify-center shrink-0">
-              <i data-lucide="radio-tower" class="w-4 h-4 text-cockpit-emerald"></i>
-            </div>
-            <div>
-              <div class="text-xs font-semibold text-cockpit-emerald">Live Mesh Sim</div>
-              <div class="text-[11px] text-slate-300">Active polling demo</div>
-            </div>
-          </button>
+
         </div>
 
         <div class="rounded-2xl bg-black/40 border border-white/[0.07] p-3.5 space-y-2">
@@ -409,7 +401,7 @@
               <button id="btn-ble-disconnect" class="hidden px-3 py-1 rounded-xl bg-cockpit-rose/15 hover:bg-cockpit-rose/25 border border-cockpit-rose/35 text-[11px] font-medium text-cockpit-rose transition">Disconnect</button>
             </div>
           </div>
-          <div id="ble-status-log" class="text-xs font-mono text-slate-300">Idle — Live Mesh Sim active. Tap Web Bluetooth to pair.</div>
+          <div id="ble-status-log" class="text-xs font-mono text-slate-300">Disconnected — showing last cached radio data. Tap Web Bluetooth to connect.</div>
         </div>
       </div>
 
@@ -588,7 +580,7 @@
   <nav class="md:hidden fixed bottom-3 inset-x-2 z-30 bg-[#0f1218]/92 backdrop-blur-xl border border-white/[0.1] rounded-2xl px-1 py-1.5 grid grid-cols-6 gap-0.5 shadow-2xl" aria-label="Mobile navigation">
     <button data-tab="nodes" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
       <i data-lucide="layout-grid" class="w-4 h-4"></i>
-      <span>Cockpit</span>
+      <span>Dashboard</span>
     </button>
     <button data-tab="map" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
       <i data-lucide="map" class="w-4 h-4"></i>
@@ -693,23 +685,34 @@
     (function () {
       'use strict';
 
-      const localRadios = [
-        { id: '!00011892', short: 'SLR1', name: 'SEEED_SOLAR_NODE', hw: 'SenseCAP Solar Node P1-Pro', transport: 'BLE', battery: 94, voltage: '4.18V', lastConn: 'Active now', lat: 41.2600, lng: -89.1800, rssi: -78, snr: 8.5, chUtil: 14.2, airUtil: 2.1, noise: -118 },
-        { id: '!00024a10', short: 'L1P', name: 'WIO_TRACKER_L1', hw: 'Wio Tracker L1 Pro', transport: 'USB', battery: 82, voltage: '4.02V', lastConn: '2h ago', lat: 41.2605, lng: -89.1804, rssi: -83, snr: 6.2, chUtil: 11.8, airUtil: 1.6, noise: -119 },
-        { id: '!00019f04', short: 'BASE', name: 'GRANVILLE_BASE', hw: 'RAK4631 WisBlock', transport: 'BLE', battery: 100, voltage: '5.00V', lastConn: 'Yesterday', lat: 41.2621, lng: -89.2285, rssi: -72, snr: 10.1, chUtil: 15.0, airUtil: 2.4, noise: -117 }
+      const STATE_STORAGE_KEY = 'meshbench_last_state_v1';
+      let localRadios = [
+        { id: '!00011892', short: 'SLR1', name: 'SEEED_SOLAR_NODE', hw: 'SenseCAP Solar Node P1-Pro', transport: 'BLE', battery: 0, voltage: '—', lastConn: 'Not connected', lat: null, lng: null, rssi: null, snr: 0, chUtil: 0, airUtil: 0, noise: -118 }
       ];
-
       let activeRadioIndex = 0;
+      let meshNodes = [];
+      let signalHistory = [];
 
-      const meshNodes = [
-        { id: '!3c91b402', short: 'STD1', name: 'Standard Ridge', hw: 'SenseCAP P1-Pro', color: '#34d399', hops: 0, rssi: -69, snr: 10.5, lastHeardSec: 2, active: true, place: 'Standard, IL', lat: 41.2615, lng: -89.1780, battery: '96% (Solar)' },
-        { id: '!8a4f21c0', short: 'LAS2', name: 'LaSalle Relay', hw: 'RAK4631 Solar', color: '#22d3ee', hops: 0, rssi: -84, snr: 7.2, lastHeardSec: 4, active: true, place: 'LaSalle, IL', lat: 41.3352, lng: -89.0972, battery: '89% (4.11V)' },
-        { id: '!7d12e89a', short: 'PERU', name: 'Peru Tower', hw: 'Station G2', color: '#a78bfa', hops: 1, rssi: -96, snr: 2.8, lastHeardSec: 7, active: true, place: 'Peru, IL', lat: 41.3275, lng: -89.1289, battery: 'AC Mains' },
-        { id: '!5e08a311', short: 'OGLS', name: 'Oglesby Solar', hw: 'Wio Tracker L1 Pro', color: '#fbbf24', hops: 2, rssi: -104, snr: -3.5, lastHeardSec: 11, active: true, place: 'Oglesby, IL', lat: 41.2967, lng: -89.0609, battery: '74% (3.94V)' },
-        { id: '!9b22c744', short: 'UTIC', name: 'Utica Hill', hw: 'T-Echo nRF52', color: '#fb7185', hops: 2, rssi: -109, snr: -6.2, lastHeardSec: 14, active: true, place: 'North Utica, IL', lat: 41.3414, lng: -89.0109, battery: '61% (3.85V)' },
-        { id: '!4f71d019', short: 'SPGV', name: 'Spring Valley', hw: 'Heltec V3', color: '#94a3b8', hops: 1, rssi: -112, snr: -8.0, lastHeardSec: 1440, active: false, place: 'Spring Valley, IL', lat: 41.3267, lng: -89.1998, battery: '32% (3.61V)' },
-        { id: '!2a88f103', short: 'HENN', name: 'Hennepin Bridge', hw: 'RAK19007', color: '#94a3b8', hops: 3, rssi: -116, snr: -11.5, lastHeardSec: 7200, active: false, place: 'Hennepin, IL', lat: 41.2531, lng: -89.3426, battery: 'Unknown' }
-      ];
+      try {
+        const cachedState = localStorage.getItem(STATE_STORAGE_KEY);
+        if (cachedState) {
+          const parsed = JSON.parse(cachedState);
+          if (Array.isArray(parsed.localRadios) && parsed.localRadios.length > 0) localRadios = parsed.localRadios;
+          if (Array.isArray(parsed.meshNodes)) meshNodes = parsed.meshNodes;
+          if (Array.isArray(parsed.signalHistory)) signalHistory = parsed.signalHistory;
+        }
+      } catch (e) {}
+
+      function saveLastState() {
+        try {
+          localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify({
+            localRadios,
+            meshNodes,
+            signalHistory: signalHistory.slice(-24),
+            savedAt: Date.now()
+          }));
+        } catch (e) {}
+      }
 
       let isPolling = true;
       let pollIntervalMs = 5000;
@@ -722,8 +725,8 @@
       let offlineExpanded = false;
       let currentTab = 'nodes';
       let selectedNodeId = null;
-      let rxCount = 1428;
-      let txCount = 194;
+      let rxCount = 0;
+      let txCount = 0;
       let msgFilter = 'all';
       let unreadMsgCount = 0;
       const MSG_STORAGE_KEY = 'meshbench_messages_v1';
@@ -737,14 +740,7 @@
         }
       } catch (e) {}
 
-      const signalHistory = [
-        { t: '18:31', rssi: -81, snr: 7.4 },
-        { t: '18:32', rssi: -79, snr: 8.1 },
-        { t: '18:32', rssi: -80, snr: 7.9 },
-        { t: '18:33', rssi: -77, snr: 8.8 },
-        { t: '18:33', rssi: -79, snr: 8.2 },
-        { t: '18:34', rssi: -78, snr: 8.5 }
-      ];
+
 
       let leafletMap = null;
       let mapLayersGroup = null;
@@ -804,23 +800,22 @@
 
       function renderMySignal() {
         const radio = localRadios[activeRadioIndex];
-        const sig = signalLevel(radio.rssi);
+        const sig = signalLevel(radio.rssi, radio.snr);
         document.getElementById('header-node-sub').textContent = `${radio.short} • US 915 MHz • LongFast`;
         document.getElementById('my-node-short').textContent = radio.short;
         document.getElementById('my-node-name').textContent = radio.name;
         document.getElementById('my-node-id').textContent = radio.id;
-        document.getElementById('my-node-hw').innerHTML = `${radio.hw} • <span class="text-cockpit-emerald">${radio.battery}% (${radio.voltage})</span>`;
-        document.getElementById('my-rssi').textContent = radio.rssi;
-        document.getElementById('my-snr').textContent = `${radio.snr >= 0 ? '+' : ''}${radio.snr.toFixed(1)} dB`;
-        document.getElementById('my-ch-util').textContent = `${radio.chUtil.toFixed(1)}%`;
-        document.getElementById('my-air-util').textContent = `${radio.airUtil.toFixed(1)}%`;
-        document.getElementById('my-noise').textContent = `${radio.noise}`;
+        document.getElementById('my-node-hw').innerHTML = `${radio.hw} • <span class="text-cockpit-emerald">${radio.battery ? radio.battery + '% (' + radio.voltage + ')' : 'Awaiting BLE sync'}</span>`;
+        document.getElementById('my-rssi').textContent = radio.rssi != null ? radio.rssi : '—';
+        document.getElementById('my-snr').textContent = radio.rssi != null ? `${radio.snr >= 0 ? '+' : ''}${radio.snr.toFixed(1)} dB` : 'Connect BLE';
+        document.getElementById('my-ch-util').textContent = `${(radio.chUtil || 0).toFixed(1)}%`;
+        document.getElementById('my-air-util').textContent = `${(radio.airUtil || 0).toFixed(1)}%`;
+        document.getElementById('my-noise').textContent = `${radio.noise || -118}`;
         const qBadge = document.getElementById('my-quality-badge');
-        qBadge.textContent = sig.label;
+        qBadge.textContent = radio.rssi != null ? sig.label : (bleConnected ? 'SYNCED' : 'CACHED');
         qBadge.className = `text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-white/[0.06] ${sig.color}`;
 
-        // Update Radial Gauge Arc (dasharray 198)
-        const pct = Math.min(1, Math.max(0.08, (radio.rssi + 120) / 60));
+        const pct = radio.rssi != null ? Math.min(1, Math.max(0.08, (radio.rssi + 120) / 60)) : 0.12;
         const arc = document.getElementById('my-gauge-arc');
         arc.setAttribute('stroke-dashoffset', (198 * (1 - pct)).toFixed(1));
         arc.setAttribute('stroke', sig.hex);
@@ -987,7 +982,7 @@
         document.getElementById('seen-count-badge').textContent = activeList.length;
         const seenEl = document.getElementById('currently-seen-list');
         seenEl.innerHTML = activeList.length === 0
-          ? `<div class="col-span-full p-8 text-center text-xs text-slate-400">No currently seen nodes match your filter.</div>`
+          ? `<div class="col-span-full p-8 text-center text-xs text-slate-400">${meshNodes.length === 0 ? 'No radio data cached yet. Connect your node in the Link tab to load your mesh.' : 'No currently seen nodes match your filter.'}</div>`
           : activeList.map(n => nodeCardHTML(n, flashIds.has(n.id))).join('');
 
         const showOffline = offlineExpanded || q.length > 0;
@@ -1211,6 +1206,7 @@
             }
           }
         }
+        saveLastState();
         renderHopRadar();
         renderNodesLists();
         if (leafletMap && currentTab === 'map') updateMapMarkers();
@@ -1413,23 +1409,8 @@
             showToast('BLE send failed — check connection.');
           }
         } else {
-          const seen = meshNodes.filter(n => n.active);
-          appendMeshLog('TX', targetLabel, clean, 'SIM');
-          showToast(`Simulated TX to ${targetLabel}`);
-          if (targetNode) {
-            const box = document.getElementById('modal-traceroute-box');
-            if (box) {
-              box.textContent = `DM sent to ${targetNode.short}: "${clean}" • ACK simulated (${targetNode.snr.toFixed(1)} dB)`;
-              box.classList.remove('hidden');
-            }
-          }
-          const responder = targetNode || seen[0];
-          if (responder) {
-            setTimeout(() => {
-              appendMeshLog('RX', `${responder.name} (${responder.short})`, `Copy that from ${radio.short}!`, `SNR ${responder.snr.toFixed(1)} dB`);
-              showToast(`Reply from ${responder.short}`);
-            }, 900);
-          }
+          showToast('Connect your radio via Web Bluetooth in the Link tab to send.');
+          appendMeshLog('TX', targetLabel, `[Not sent — BLE offline] ${clean}`, 'OFFLINE');
         }
       }
 
@@ -1478,39 +1459,11 @@
       function runPoll(manual = false) {
         if (bleConnected) {
           drainFromRadio();
-          pollCountdownSec = Math.round(pollIntervalMs / 1000);
-          updatePollStatusText();
-          return;
+        } else {
+          meshNodes.forEach(n => { n.lastHeardSec += Math.round(pollIntervalMs / 1000); });
+          renderNodesLists();
         }
-        const radio = localRadios[activeRadioIndex];
-        radio.rssi = Math.min(-60, Math.max(-110, radio.rssi + Math.round((Math.random() - 0.5) * 4)));
-        radio.snr = Number(Math.min(13, Math.max(-10, radio.snr + (Math.random() - 0.5) * 1.2)).toFixed(1));
-        radio.chUtil = Number(Math.min(40, Math.max(4, radio.chUtil + (Math.random() - 0.5) * 1.5)).toFixed(1));
-        rxCount += Math.floor(Math.random() * 4) + 1;
-
-        const now = new Date();
-        signalHistory.push({ t: now.toTimeString().slice(0, 5), rssi: radio.rssi, snr: radio.snr });
-        if (signalHistory.length > 24) signalHistory.shift();
-
-        const flashIds = new Set();
-        meshNodes.forEach(n => {
-          if (!n.active) { n.lastHeardSec += Math.round(pollIntervalMs / 1000); return; }
-          if (manual || Math.random() > 0.3) {
-            n.rssi = Math.min(-58, Math.max(-116, n.rssi + Math.round((Math.random() - 0.5) * 4)));
-            n.snr = Number(Math.min(13, Math.max(-12, n.snr + (Math.random() - 0.5) * 1.0)).toFixed(1));
-            n.lastHeardSec = Math.floor(Math.random() * 3) + 1;
-            flashIds.add(n.id);
-          } else {
-            n.lastHeardSec += Math.round(pollIntervalMs / 1000);
-          }
-        });
-
         pollCountdownSec = Math.round(pollIntervalMs / 1000);
-        renderMySignal();
-        renderHopRadar();
-        renderNodesLists(flashIds);
-        updateChart();
-        if (leafletMap && currentTab === 'map') updateMapMarkers();
         const pktEl = document.getElementById('pkt-counters');
         if (pktEl) pktEl.textContent = `${rxCount.toLocaleString()} RX / ${txCount.toLocaleString()} TX`;
         updatePollStatusText();
@@ -1896,13 +1849,7 @@
         }
       });
 
-      document.getElementById('btn-connect-sim').addEventListener('click', () => {
-        isPolling = true;
-        document.getElementById('conn-label').textContent = 'BLE • LIVE';
-        restartPollingTimers();
-        switchTab('nodes');
-        showToast('Live Mesh Simulation active');
-      });
+
 
       document.getElementById('btn-flash-check').addEventListener('click', () => {
         const board = document.getElementById('fw-board-select').value;
