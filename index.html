@@ -261,6 +261,22 @@
             </div>
           </div>
 
+          <!-- Quick Broadcast / Test Callout Bar -->
+          <div class="px-4 sm:px-5 py-2.5 border-b border-white/[0.06] bg-cockpit-emerald/[0.03] flex flex-wrap items-center gap-2">
+            <button id="btn-test-callout" class="px-3 py-1.5 rounded-xl bg-cockpit-emerald/15 hover:bg-cockpit-emerald/25 border border-cockpit-emerald/40 text-xs font-semibold text-cockpit-emerald flex items-center gap-1.5 transition shrink-0">
+              <i data-lucide="megaphone" class="w-3.5 h-3.5"></i>
+              <span>Test Callout</span>
+            </button>
+            <div class="flex-1 flex items-center gap-1.5 min-w-[200px]">
+              <input id="mesh-msg-input" type="text" placeholder="Message all seen nodes on Ch 0..." class="flex-1 bg-black/40 border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
+              <button id="btn-send-broadcast" class="px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-semibold text-white flex items-center gap-1 transition shrink-0">
+                <i data-lucide="send" class="w-3.5 h-3.5 text-cockpit-cyan"></i>
+                <span>Send</span>
+              </button>
+            </div>
+          </div>
+          <div id="mesh-tx-log" class="hidden px-4 sm:px-5 py-2 border-b border-white/[0.06] bg-black/30 text-[11px] font-mono text-cockpit-emerald"></div>
+
           <!-- 2-Column Bento Card Grid for Currently Seen Nodes -->
           <div id="currently-seen-list" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
         </div>
@@ -475,6 +491,13 @@
       </div>
 
       <div id="modal-traceroute-box" class="hidden bg-cockpit-emerald/10 rounded-2xl p-3 border border-cockpit-emerald/30 text-xs font-mono text-cockpit-emerald"></div>
+
+      <div class="flex items-center gap-2">
+        <input id="modal-dm-input" type="text" placeholder="Send direct message to this node..." class="flex-1 bg-black/40 border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
+        <button id="btn-modal-dm" class="px-3.5 py-2 rounded-xl bg-cockpit-cyan/15 hover:bg-cockpit-cyan/25 border border-cockpit-cyan/40 text-xs font-semibold text-cockpit-cyan flex items-center gap-1.5 transition shrink-0">
+          <i data-lucide="send" class="w-3.5 h-3.5"></i> DM
+        </button>
+      </div>
 
       <div class="flex gap-2.5">
         <button id="btn-modal-traceroute" class="flex-1 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.09] text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition">
@@ -991,6 +1014,88 @@
         throw lastErr || new Error('GATT connection failed');
       }
 
+      function writeVarint(arr, val) {
+        let v = val >>> 0;
+        while (v >= 0x80) {
+          arr.push((v & 0x7f) | 0x80);
+          v >>>= 7;
+        }
+        arr.push(v);
+      }
+
+      function writeFixed32(arr, val) {
+        const v = val >>> 0;
+        arr.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);
+      }
+
+      function encodeTextToRadio(text, destNum = 0xffffffff) {
+        const textBytes = new TextEncoder().encode(text);
+        // Data { portnum = 1 (TEXT_MESSAGE_APP), payload = textBytes }
+        const data = [];
+        data.push(0x08, 0x01); // field 1 varint = 1
+        data.push(0x12);       // field 2 bytes
+        writeVarint(data, textBytes.length);
+        for (const b of textBytes) data.push(b);
+
+        // MeshPacket { to (field 2 fixed32), decoded (field 4 bytes), id (field 6 fixed32), hop_limit (field 9 varint), want_ack (field 10 varint) }
+        const pkt = [];
+        pkt.push(0x15); writeFixed32(pkt, destNum); // field 2 fixed32
+        pkt.push(0x22); writeVarint(pkt, data.length); for (const b of data) pkt.push(b); // field 4 bytes
+        const pktId = Math.floor(Math.random() * 0x7fffffff) + 1;
+        pkt.push(0x35); writeFixed32(pkt, pktId);  // field 6 fixed32
+        pkt.push(0x48, 0x03); // field 9 hop_limit = 3
+        pkt.push(0x50, 0x01); // field 10 want_ack = true
+
+        // ToRadio { packet = 1 }
+        const toRadio = [];
+        toRadio.push(0x0a); writeVarint(toRadio, pkt.length);
+        for (const b of pkt) toRadio.push(b);
+        return new Uint8Array(toRadio);
+      }
+
+      function setTxLog(msg) {
+        const el = document.getElementById('mesh-tx-log');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      async function sendMeshMessage(text, targetNode = null) {
+        const clean = (text || '').trim();
+        if (!clean) { showToast('Enter a message first.'); return; }
+        const radio = localRadios[activeRadioIndex];
+        const destNum = targetNode ? parseInt(targetNode.id.replace('!', ''), 16) >>> 0 : 0xffffffff;
+        const targetLabel = targetNode ? `${targetNode.name} (${targetNode.short})` : 'All Seen Nodes (Broadcast)';
+
+        txCount += 1;
+        const pktEl = document.getElementById('pkt-counters');
+        if (pktEl) pktEl.textContent = `${rxCount.toLocaleString()} RX / ${txCount.toLocaleString()} TX`;
+
+        if (bleConnected && bleChars.toRadio) {
+          try {
+            const frame = encodeTextToRadio(clean, destNum);
+            if (bleChars.toRadio.writeValueWithResponse) await bleChars.toRadio.writeValueWithResponse(frame);
+            else await bleChars.toRadio.writeValue(frame);
+            setTxLog(`TX [BLE] → ${targetLabel}: "${clean}"`);
+            showToast(`Sent over BLE to ${targetLabel}`);
+          } catch (err) {
+            setTxLog(`TX error: ${err.message || err}`);
+            showToast('BLE send failed — check connection.');
+          }
+        } else {
+          const seenCount = meshNodes.filter(n => n.active).length;
+          setTxLog(`TX [SIM] → ${targetLabel}: "${clean}" (${seenCount} nodes in range)`);
+          showToast(`Simulated TX to ${targetLabel}`);
+          if (targetNode) {
+            const box = document.getElementById('modal-traceroute-box');
+            if (box) {
+              box.textContent = `DM sent to ${targetNode.short}: "${clean}" • ACK simulated (${targetNode.snr.toFixed(1)} dB)`;
+              box.classList.remove('hidden');
+            }
+          }
+        }
+      }
+
       async function establishMeshtasticBle(device) {
         bleDevice = device;
         device.addEventListener('gattserverdisconnected', () => {
@@ -1256,6 +1361,32 @@
       });
 
       document.getElementById('btn-poll-now').addEventListener('click', () => { runPoll(true); showToast('Polled active mesh nodes'); });
+
+      document.getElementById('btn-test-callout').addEventListener('click', () => {
+        const radio = localRadios[activeRadioIndex];
+        sendMeshMessage(`MeshBench Test Callout from ${radio.short} — ping!`);
+      });
+
+      document.getElementById('btn-send-broadcast').addEventListener('click', () => {
+        const input = document.getElementById('mesh-msg-input');
+        sendMeshMessage(input.value);
+        input.value = '';
+      });
+
+      document.getElementById('mesh-msg-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          sendMeshMessage(e.target.value);
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('btn-modal-dm').addEventListener('click', () => {
+        const node = meshNodes.find(n => n.id === selectedNodeId);
+        const input = document.getElementById('modal-dm-input');
+        if (!node) return;
+        sendMeshMessage(input.value, node);
+        input.value = '';
+      });
       document.getElementById('node-search').addEventListener('input', e => { searchQuery = e.target.value; renderNodesLists(); });
 
       document.querySelectorAll('.hop-filter-btn').forEach(btn => {
