@@ -319,6 +319,10 @@
       <div class="rounded-2xl bg-mesh-surface border border-mesh-border p-4 space-y-3">
         <h2 class="text-sm font-semibold text-white">Connect Hardware Radio</h2>
         <p class="text-xs text-slate-400">Pair directly with your Seeed SenseCAP Solar Node P1-Pro or Wio Tracker L1 Pro over Web Bluetooth or USB Serial, or keep Live Simulation active to test the UI.</p>
+        <div class="rounded-xl bg-mesh-bg/90 border border-mesh-border px-3 py-2 text-[11px] text-slate-300 flex items-start gap-2">
+          <i data-lucide="info" class="w-4 h-4 text-mesh-cyan shrink-0 mt-0.5"></i>
+          <span><strong>Android tip:</strong> Disconnect or force-stop the official Meshtastic app first—nRF52 radios only accept one BLE connection at a time.</span>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
           <button id="btn-connect-ble" class="p-3 rounded-xl bg-mesh-elevated hover:bg-slate-800 border border-mesh-border text-left transition flex items-center gap-3">
             <div class="w-9 h-9 rounded-lg bg-mesh-cyan/15 border border-mesh-cyan/40 flex items-center justify-center shrink-0">
@@ -347,6 +351,16 @@
               <div class="text-[11px] text-slate-300">Active polling demo</div>
             </div>
           </button>
+        </div>
+        <div class="rounded-xl bg-mesh-bg border border-mesh-border p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">BLE Connection Status</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-ble-reconnect" class="px-2.5 py-1 rounded-lg bg-mesh-elevated hover:bg-slate-800 border border-mesh-border text-[11px] font-medium text-mesh-cyan transition">Reconnect Last</button>
+              <button id="btn-ble-disconnect" class="hidden px-2.5 py-1 rounded-lg bg-mesh-red/15 hover:bg-mesh-red/25 border border-mesh-red/40 text-[11px] font-medium text-mesh-red transition">Disconnect</button>
+            </div>
+          </div>
+          <div id="ble-status-log" class="text-xs font-mono text-slate-300">Idle — Live Mesh Sim active. Tap Web Bluetooth to pair.</div>
         </div>
       </div>
 
@@ -865,6 +879,12 @@
 
       // ---------- Active Polling Engine ----------
       function runPoll(manual = false) {
+        if (bleConnected) {
+          drainFromRadio();
+          pollCountdownSec = Math.round(pollIntervalMs / 1000);
+          updatePollStatusText();
+          return;
+        }
         const radio = localRadios[activeRadioIndex];
         const rssiDelta = Math.round((Math.random() - 0.5) * 4);
         const snrDelta = Number(((Math.random() - 0.5) * 1.2).toFixed(1));
@@ -1210,20 +1230,300 @@
         if (leafletMap) leafletMap.setView([radio.lat, radio.lng], 12);
       });
 
+      const MESH_SVC = '6ba1b218-15a8-461f-9fa8-5dcae273eafd';
+      const MESH_TORADIO = 'f75c76d2-129e-4dad-a1dd-7866124401e7';
+      const MESH_FROMRADIO = '2c55e69e-4993-11ed-b878-0242ac120002';
+      const MESH_FROMNUM = 'ed9da18c-a800-4f66-a670-aa7547e34453';
+
+      let bleDevice = null;
+      let bleServer = null;
+      let bleChars = { toRadio: null, fromRadio: null, fromNum: null };
+      let bleConnected = false;
+      let bleDraining = false;
+
+      function setBleLog(msg, isError = false) {
+        const el = document.getElementById('ble-status-log');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = isError ? 'text-xs font-mono text-mesh-amber' : 'text-xs font-mono text-mesh-green';
+      }
+
+      function readVarint(bytes, offset) {
+        let val = 0;
+        let shift = 0;
+        let pos = offset;
+        while (pos < bytes.length) {
+          const b = bytes[pos++];
+          val |= (b & 0x7f) << shift;
+          if ((b & 0x80) === 0) break;
+          shift += 7;
+        }
+        return { val: val >>> 0, next: pos };
+      }
+
+      function readSignedVarint32(bytes, offset) {
+        const r = readVarint(bytes, offset);
+        return { val: r.val | 0, next: r.next };
+      }
+
+      function decodeProtoFields(bytes) {
+        const fields = [];
+        let pos = 0;
+        while (pos < bytes.length) {
+          const tagRes = readVarint(bytes, pos);
+          pos = tagRes.next;
+          const fieldNum = tagRes.val >>> 3;
+          const wireType = tagRes.val & 0x07;
+          if (wireType === 0) {
+            const v = readVarint(bytes, pos);
+            pos = v.next;
+            fields.push({ fieldNum, wireType, val: v.val });
+          } else if (wireType === 2) {
+            const lenRes = readVarint(bytes, pos);
+            pos = lenRes.next;
+            const slice = bytes.slice(pos, pos + lenRes.val);
+            pos += lenRes.val;
+            fields.push({ fieldNum, wireType, bytes: slice });
+          } else if (wireType === 5) {
+            const dv = new DataView(bytes.buffer, bytes.byteOffset + pos, 4);
+            fields.push({ fieldNum, wireType, u32: dv.getUint32(0, true), i32: dv.getInt32(0, true), f32: dv.getFloat32(0, true) });
+            pos += 4;
+          } else if (wireType === 1) {
+            pos += 8;
+          } else {
+            break;
+          }
+        }
+        return fields;
+      }
+
+      function handleFromRadioBytes(bytes) {
+        if (!bytes || bytes.length === 0) return;
+        const top = decodeProtoFields(bytes);
+        const textDec = new TextDecoder();
+        for (const f of top) {
+          // Field 3: my_info
+          if (f.fieldNum === 3 && f.bytes) {
+            const myF = decodeProtoFields(f.bytes);
+            const numF = myF.find(x => x.fieldNum === 1);
+            if (numF) {
+              const hexId = '!' + numF.val.toString(16).padStart(8, '0');
+              localRadios[activeRadioIndex].id = hexId;
+              renderMySignal();
+            }
+          }
+          // Field 4: node_info
+          if (f.fieldNum === 4 && f.bytes) {
+            const nf = decodeProtoFields(f.bytes);
+            const numField = nf.find(x => x.fieldNum === 1);
+            if (!numField) continue;
+            const nodeId = '!' + numField.val.toString(16).padStart(8, '0');
+            let name = nodeId;
+            let short = nodeId.slice(-4).toUpperCase();
+            let hw = 'Meshtastic Node';
+            const userF = nf.find(x => x.fieldNum === 2 && x.bytes);
+            if (userF) {
+              for (const uf of decodeProtoFields(userF.bytes)) {
+                if (uf.fieldNum === 2 && uf.bytes) name = textDec.decode(uf.bytes);
+                if (uf.fieldNum === 3 && uf.bytes) short = textDec.decode(uf.bytes);
+              }
+            }
+            const posF = nf.find(x => x.fieldNum === 3 && x.bytes);
+            let lat = localRadios[activeRadioIndex].lat;
+            let lng = localRadios[activeRadioIndex].lng;
+            if (posF) {
+              for (const pf of decodeProtoFields(posF.bytes)) {
+                if (pf.fieldNum === 1 && pf.i32 !== undefined) lat = pf.i32 * 1e-7;
+                if (pf.fieldNum === 2 && pf.i32 !== undefined) lng = pf.i32 * 1e-7;
+              }
+            }
+            const snrF = nf.find(x => x.fieldNum === 4 && x.f32 !== undefined);
+            const heardF = nf.find(x => x.fieldNum === 5);
+            const hopsF = nf.find(x => x.fieldNum === 7);
+            const snr = snrF ? Number(snrF.f32.toFixed(1)) : 0;
+            const hops = hopsF ? hopsF.val : 0;
+            const ageSec = heardF ? Math.max(1, Math.floor(Date.now() / 1000) - heardF.val) : 5;
+            const estRssi = Math.round(-95 + snr * 1.8);
+
+            if (nodeId === localRadios[activeRadioIndex].id) {
+              localRadios[activeRadioIndex].name = name;
+              localRadios[activeRadioIndex].short = short;
+              localRadios[activeRadioIndex].lat = lat;
+              localRadios[activeRadioIndex].lng = lng;
+              renderMySignal();
+              renderRecentConnected();
+            } else {
+              const existing = meshNodes.find(n => n.id === nodeId);
+              if (existing) {
+                existing.name = name;
+                existing.short = short;
+                existing.snr = snr;
+                existing.rssi = estRssi;
+                existing.hops = hops;
+                existing.lastHeardSec = ageSec;
+                existing.active = ageSec < 900;
+                if (lat !== 0 && lng !== 0) {
+                  existing.lat = lat;
+                  existing.lng = lng;
+                  existing.place = `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+                }
+              } else {
+                meshNodes.unshift({
+                  id: nodeId,
+                  short,
+                  name,
+                  hw,
+                  color: hops === 0 ? '#67ea94' : '#38bdf8',
+                  hops,
+                  rssi: estRssi,
+                  snr,
+                  lastHeardSec: ageSec,
+                  active: ageSec < 900,
+                  place: lat !== 0 ? `${lat.toFixed(3)}, ${lng.toFixed(3)}` : 'No GPS fix',
+                  lat: lat || localRadios[activeRadioIndex].lat,
+                  lng: lng || localRadios[activeRadioIndex].lng,
+                  battery: 'BLE Sync'
+                });
+              }
+            }
+          }
+          // Field 2: MeshPacket (live rx_snr / rx_rssi)
+          if (f.fieldNum === 2 && f.bytes) {
+            const pf = decodeProtoFields(f.bytes);
+            const rxSnr = pf.find(x => x.fieldNum === 8 && x.f32 !== undefined);
+            const rxRssi = pf.find(x => x.fieldNum === 12);
+            if (rxRssi || rxSnr) {
+              const radio = localRadios[activeRadioIndex];
+              if (rxRssi) radio.rssi = (rxRssi.val | 0);
+              if (rxSnr) radio.snr = Number(rxSnr.f32.toFixed(1));
+              rxCount += 1;
+              renderMySignal();
+            }
+          }
+        }
+        renderNodesLists();
+        if (leafletMap && currentTab === 'map') updateMapMarkers();
+      }
+
+      async function drainFromRadio() {
+        if (!bleConnected || !bleChars.fromRadio || bleDraining) return;
+        bleDraining = true;
+        try {
+          for (let i = 0; i < 64; i++) {
+            const dv = await bleChars.fromRadio.readValue();
+            if (!dv || dv.byteLength === 0) break;
+            handleFromRadioBytes(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+          }
+        } catch (err) {
+          // Ignore transient read stop
+        } finally {
+          bleDraining = false;
+        }
+      }
+
+      async function connectGattWithRetry(device, attempts = 3) {
+        let lastErr = null;
+        for (let i = 1; i <= attempts; i++) {
+          try {
+            setBleLog(`Connecting GATT (attempt ${i}/${attempts})...`);
+            const server = await device.gatt.connect();
+            if (server && server.connected) return server;
+          } catch (err) {
+            lastErr = err;
+            await new Promise(r => setTimeout(r, 600 * i));
+          }
+        }
+        throw lastErr || new Error('GATT connection failed');
+      }
+
+      async function establishMeshtasticBle(device) {
+        bleDevice = device;
+        device.addEventListener('gattserverdisconnected', () => {
+          bleConnected = false;
+          document.getElementById('conn-label').textContent = 'BLE • SIM';
+          document.getElementById('btn-ble-disconnect').classList.add('hidden');
+          setBleLog('BLE disconnected — fell back to Live Mesh Sim.', true);
+          showToast('BLE disconnected');
+        });
+
+        bleServer = await connectGattWithRetry(device, 3);
+        setBleLog('Discovering Meshtastic service...');
+        const service = await bleServer.getPrimaryService(MESH_SVC);
+        bleChars.toRadio = await service.getCharacteristic(MESH_TORADIO);
+        bleChars.fromRadio = await service.getCharacteristic(MESH_FROMRADIO);
+        bleChars.fromNum = await service.getCharacteristic(MESH_FROMNUM);
+
+        setBleLog('Subscribing to radio notifications...');
+        await bleChars.fromNum.startNotifications();
+        bleChars.fromNum.addEventListener('characteristicvaluechanged', () => {
+          drainFromRadio();
+        });
+
+        bleConnected = true;
+        document.getElementById('conn-label').textContent = 'BLE • CONNECTED';
+        document.getElementById('btn-ble-disconnect').classList.remove('hidden');
+
+        setBleLog('Syncing NodeDB from radio...');
+        // ToRadio { want_config_id = 1 } -> field 3, varint 1 -> [0x18, 0x01]
+        const wantConfig = new Uint8Array([0x18, 0x01]);
+        if (bleChars.toRadio.writeValueWithResponse) {
+          await bleChars.toRadio.writeValueWithResponse(wantConfig);
+        } else {
+          await bleChars.toRadio.writeValue(wantConfig);
+        }
+        await drainFromRadio();
+        setBleLog(`Connected to ${device.name || 'Meshtastic Node'} • Live BLE active`);
+        showToast(`Connected to ${device.name || 'Meshtastic Node'}`);
+      }
+
       document.getElementById('btn-connect-ble').addEventListener('click', async () => {
         try {
           if (!navigator.bluetooth) {
+            setBleLog('Web Bluetooth not supported in this browser — using Live Mesh Sim.', true);
             showToast('Web Bluetooth unavailable here — using Live Mesh Sim.');
             return;
           }
-          await navigator.bluetooth.requestDevice({
-            filters: [{ services: ['6ba1b218-15a8-461f-9fa8-5dcae273eafd'] }]
+          setBleLog('Opening Bluetooth device picker...');
+          const device = await navigator.bluetooth.requestDevice({
+            filters: [{ services: [MESH_SVC] }],
+            optionalServices: [MESH_SVC]
           });
-          document.getElementById('conn-label').textContent = 'BLE • READY';
-          showToast('Bluetooth device selected');
+          await establishMeshtasticBle(device);
         } catch (err) {
-          showToast('BLE pairing cancelled or unavailable — Live Mesh Sim active.');
+          const msg = err && err.message ? err.message : 'Connection failed';
+          setBleLog(`BLE error: ${msg}. Make sure Meshtastic app is disconnected.`, true);
+          showToast('BLE connect failed — see status log in Connect tab.');
         }
+      });
+
+      document.getElementById('btn-ble-reconnect').addEventListener('click', async () => {
+        try {
+          if (bleDevice) {
+            await establishMeshtasticBle(bleDevice);
+            return;
+          }
+          if (navigator.bluetooth && navigator.bluetooth.getDevices) {
+            const devs = await navigator.bluetooth.getDevices();
+            if (devs && devs.length > 0) {
+              await establishMeshtasticBle(devs[0]);
+              return;
+            }
+          }
+          showToast('No paired device cached — tap Web Bluetooth first.');
+        } catch (err) {
+          setBleLog(`Reconnect failed: ${err.message || err}`, true);
+          showToast('Reconnect failed — try Web Bluetooth.');
+        }
+      });
+
+      document.getElementById('btn-ble-disconnect').addEventListener('click', () => {
+        if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+          bleDevice.gatt.disconnect();
+        }
+        bleConnected = false;
+        document.getElementById('btn-ble-disconnect').classList.add('hidden');
+        document.getElementById('conn-label').textContent = 'BLE • LIVE';
+        setBleLog('Disconnected — Live Mesh Sim active.');
       });
 
       document.getElementById('btn-connect-usb').addEventListener('click', async () => {
