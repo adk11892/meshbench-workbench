@@ -84,7 +84,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <span class="font-bold text-sm sm:text-base tracking-tight text-white">MESHBENCH</span>
-            <span class="text-[10px] font-mono uppercase tracking-[0.14em] px-2 py-0.5 rounded bg-cockpit-emerald/15 text-cockpit-emerald">RF COCKPIT</span>
+            <span class="hidden sm:inline-block whitespace-nowrap text-[10px] font-mono uppercase tracking-[0.14em] px-2 py-0.5 rounded bg-cockpit-emerald/15 text-cockpit-emerald">RF COCKPIT</span>
           </div>
           <p class="text-[11px] text-slate-400 font-mono truncate" id="header-node-sub">SLR1 • US 915 MHz • LongFast</p>
         </div>
@@ -263,19 +263,19 @@
 
           <!-- Quick Broadcast / Test Callout Bar -->
           <div class="px-4 sm:px-5 py-2.5 border-b border-white/[0.06] bg-cockpit-emerald/[0.03] flex flex-wrap items-center gap-2">
-            <button id="btn-test-callout" class="px-3 py-1.5 rounded-xl bg-cockpit-emerald/15 hover:bg-cockpit-emerald/25 border border-cockpit-emerald/40 text-xs font-semibold text-cockpit-emerald flex items-center gap-1.5 transition shrink-0">
+            <button id="btn-test-callout" class="px-3 py-1.5 rounded-xl bg-cockpit-emerald/15 hover:bg-cockpit-emerald/25 border border-cockpit-emerald/40 text-xs font-semibold text-cockpit-emerald flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
               <i data-lucide="megaphone" class="w-3.5 h-3.5"></i>
               <span>Test Callout</span>
             </button>
-            <div class="flex-1 flex items-center gap-1.5 min-w-[200px]">
-              <input id="mesh-msg-input" type="text" placeholder="Message all seen nodes on Ch 0..." class="flex-1 bg-black/40 border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
-              <button id="btn-send-broadcast" class="px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-semibold text-white flex items-center gap-1 transition shrink-0">
+            <div class="flex-1 flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
+              <input id="mesh-msg-input" type="text" placeholder="Message Ch 0..." class="flex-1 min-w-0 bg-black/40 border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
+              <button id="btn-send-broadcast" class="px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-semibold text-white flex items-center gap-1 transition shrink-0 whitespace-nowrap">
                 <i data-lucide="send" class="w-3.5 h-3.5 text-cockpit-cyan"></i>
                 <span>Send</span>
               </button>
             </div>
           </div>
-          <div id="mesh-tx-log" class="hidden px-4 sm:px-5 py-2 border-b border-white/[0.06] bg-black/30 text-[11px] font-mono text-cockpit-emerald"></div>
+          <div id="mesh-tx-log" class="hidden px-4 sm:px-5 py-2.5 border-b border-white/[0.06] bg-black/35 space-y-1.5 max-h-36 overflow-y-auto"></div>
 
           <!-- 2-Column Bento Card Grid for Currently Seen Nodes -->
           <div id="currently-seen-list" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
@@ -956,24 +956,37 @@
           if (f.fieldNum === 2 && f.bytes) {
             const pf = decodeProtoFields(f.bytes);
             const fromF = pf.find(x => x.fieldNum === 1);
+            const decodedF = pf.find(x => x.fieldNum === 4 && x.bytes);
             const rxSnr = pf.find(x => x.fieldNum === 8 && x.f32 !== undefined);
             const rxRssi = pf.find(x => x.fieldNum === 12);
+            const fromNum = fromF ? (fromF.u32 !== undefined ? fromF.u32 : fromF.val) : null;
+            const senderId = fromNum != null ? ('!' + fromNum.toString(16).padStart(8, '0')) : null;
+            const sender = senderId ? meshNodes.find(n => n.id === senderId) : null;
+
             if (rxRssi || rxSnr) {
               const radio = localRadios[activeRadioIndex];
               if (rxRssi) radio.rssi = (rxRssi.val | 0);
               if (rxSnr) radio.snr = Number(rxSnr.f32.toFixed(1));
               rxCount += 1;
               renderMySignal();
-              if (fromF) {
-                const fromNum = fromF.u32 !== undefined ? fromF.u32 : fromF.val;
-                const senderId = '!' + fromNum.toString(16).padStart(8, '0');
-                const sender = meshNodes.find(n => n.id === senderId);
-                if (sender) {
-                  if (rxRssi) sender.rssi = (rxRssi.val | 0);
-                  if (rxSnr) sender.snr = Number(rxSnr.f32.toFixed(1));
-                  sender.lastHeardSec = 1;
-                  sender.active = true;
-                }
+              if (sender) {
+                if (rxRssi) sender.rssi = (rxRssi.val | 0);
+                if (rxSnr) sender.snr = Number(rxSnr.f32.toFixed(1));
+                sender.lastHeardSec = 1;
+                sender.active = true;
+              }
+            }
+
+            if (decodedF) {
+              const df = decodeProtoFields(decodedF.bytes);
+              const portF = df.find(x => x.fieldNum === 1);
+              const payloadF = df.find(x => x.fieldNum === 2 && x.bytes);
+              if (portF && portF.val === 1 && payloadF) {
+                const msgText = textDec.decode(payloadF.bytes);
+                const who = sender ? `${sender.name} (${sender.short})` : (senderId || 'Mesh Node');
+                const sigMeta = rxRssi ? `${rxRssi.val | 0} dBm` : (rxSnr ? `SNR ${rxSnr.f32.toFixed(1)} dB` : '');
+                appendMeshLog('RX', who, msgText, sigMeta);
+                showToast(`${who}: ${msgText}`);
               }
             }
           }
@@ -1053,11 +1066,24 @@
         return new Uint8Array(toRadio);
       }
 
-      function setTxLog(msg) {
+      function appendMeshLog(dir, who, text, meta = '') {
         const el = document.getElementById('mesh-tx-log');
         if (!el) return;
-        el.textContent = msg;
         el.classList.remove('hidden');
+        const now = new Date().toTimeString().slice(0, 5);
+        const isRx = dir === 'RX';
+        const row = document.createElement('div');
+        row.className = 'flex items-baseline justify-between gap-2 text-[11px] font-mono';
+        row.innerHTML = `
+          <div class="min-w-0 truncate">
+            <span class="${isRx ? 'text-cockpit-cyan' : 'text-cockpit-emerald'} font-semibold">${dir}</span>
+            <span class="text-slate-400"> ${who}:</span>
+            <span class="text-slate-100"> ${text.replace(/</g, '&lt;')}</span>
+          </div>
+          <span class="text-[10px] text-slate-500 shrink-0">${meta ? meta + ' • ' : ''}${now}</span>
+        `;
+        el.prepend(row);
+        while (el.children.length > 15) el.removeChild(el.lastChild);
       }
 
       async function sendMeshMessage(text, targetNode = null) {
@@ -1076,15 +1102,15 @@
             const frame = encodeTextToRadio(clean, destNum);
             if (bleChars.toRadio.writeValueWithResponse) await bleChars.toRadio.writeValueWithResponse(frame);
             else await bleChars.toRadio.writeValue(frame);
-            setTxLog(`TX [BLE] → ${targetLabel}: "${clean}"`);
+            appendMeshLog('TX', targetLabel, clean, 'BLE');
             showToast(`Sent over BLE to ${targetLabel}`);
           } catch (err) {
-            setTxLog(`TX error: ${err.message || err}`);
+            appendMeshLog('TX', 'Error', err.message || 'BLE send failed');
             showToast('BLE send failed — check connection.');
           }
         } else {
-          const seenCount = meshNodes.filter(n => n.active).length;
-          setTxLog(`TX [SIM] → ${targetLabel}: "${clean}" (${seenCount} nodes in range)`);
+          const seen = meshNodes.filter(n => n.active);
+          appendMeshLog('TX', targetLabel, clean, 'SIM');
           showToast(`Simulated TX to ${targetLabel}`);
           if (targetNode) {
             const box = document.getElementById('modal-traceroute-box');
@@ -1092,6 +1118,13 @@
               box.textContent = `DM sent to ${targetNode.short}: "${clean}" • ACK simulated (${targetNode.snr.toFixed(1)} dB)`;
               box.classList.remove('hidden');
             }
+          }
+          const responder = targetNode || seen[0];
+          if (responder) {
+            setTimeout(() => {
+              appendMeshLog('RX', `${responder.name} (${responder.short})`, `Copy that from ${radio.short}!`, `SNR ${responder.snr.toFixed(1)} dB`);
+              showToast(`Reply from ${responder.short}`);
+            }, 900);
           }
         }
       }
