@@ -349,9 +349,18 @@
           <div class="text-xs font-mono text-cockpit-emerald mt-1">906.875 MHz • Slot 20</div>
         </div>
         <div class="bento rounded-2xl p-4">
-          <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">Antenna &amp; TX Power</div>
-          <div class="text-sm font-semibold text-white mt-1">5.8 dBi Fiberglass</div>
-          <div class="text-xs font-mono text-cockpit-cyan mt-1">+22 dBm TX • nRF52840</div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">Antenna &amp; TX Power</div>
+            <span class="text-[10px] font-mono text-cockpit-cyan" id="scope-antenna-gain-badge">2.0 dBi</span>
+          </div>
+          <div class="text-sm font-semibold text-white mt-1" id="scope-antenna-label">Stock (2.0 dBi)</div>
+          <div class="text-xs font-mono text-cockpit-cyan mt-1" id="scope-antenna-eirp">+22 dBm TX • +24.0 dBm EIRP</div>
+          <div class="grid grid-cols-4 gap-1.5 mt-2.5" id="antenna-selector">
+            <button type="button" data-antenna="stock" class="antenna-btn px-2 py-1.5 rounded-xl text-[11px] font-mono font-semibold border transition text-center">Stock</button>
+            <button type="button" data-antenna="5.8" class="antenna-btn px-2 py-1.5 rounded-xl text-[11px] font-mono font-semibold border transition text-center">5.8dBi</button>
+            <button type="button" data-antenna="8" class="antenna-btn px-2 py-1.5 rounded-xl text-[11px] font-mono font-semibold border transition text-center">8dBi</button>
+            <button type="button" data-antenna="10" class="antenna-btn px-2 py-1.5 rounded-xl text-[11px] font-mono font-semibold border transition text-center">10dBi</button>
+          </div>
         </div>
         <div class="bento rounded-2xl p-4">
           <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">Packets RX / TX</div>
@@ -756,6 +765,36 @@
       let unreadMsgCount = 0;
       const MSG_STORAGE_KEY = 'meshbench_messages_v1';
       const SITE_STORAGE_KEY = 'meshbench_sites_v1';
+      const ANTENNA_STORAGE_KEY = 'meshbench_antenna_v1';
+      const ANTENNA_PRESETS = {
+        stock: { label: 'Stock (2.0 dBi)', gain: 2.0 },
+        '5.8': { label: '5.8 dBi Fiberglass', gain: 5.8 },
+        '8': { label: '8 dBi High-Gain', gain: 8.0 },
+        '10': { label: '10 dBi Base Omni', gain: 10.0 }
+      };
+      let selectedAntenna = 'stock';
+      try {
+        const savedAnt = localStorage.getItem(ANTENNA_STORAGE_KEY);
+        if (savedAnt && ANTENNA_PRESETS[savedAnt]) selectedAntenna = savedAnt;
+      } catch (e) {}
+
+      function renderAntennaSelector() {
+        const preset = ANTENNA_PRESETS[selectedAntenna] || ANTENNA_PRESETS.stock;
+        const eirp = (22 + preset.gain).toFixed(1);
+        const labelEl = document.getElementById('scope-antenna-label');
+        const eirpEl = document.getElementById('scope-antenna-eirp');
+        const badgeEl = document.getElementById('scope-antenna-gain-badge');
+        if (labelEl) labelEl.textContent = preset.label;
+        if (eirpEl) eirpEl.textContent = `+22 dBm TX • +${eirp} dBm EIRP`;
+        if (badgeEl) badgeEl.textContent = `${preset.gain.toFixed(1)} dBi`;
+        document.querySelectorAll('.antenna-btn').forEach(btn => {
+          const active = btn.dataset.antenna === selectedAntenna;
+          btn.className = 'antenna-btn px-2 py-1.5 rounded-xl text-[11px] font-mono font-semibold border transition text-center ' +
+            (active
+              ? 'bg-cockpit-cyan/20 border-cockpit-cyan/50 text-cockpit-cyan'
+              : 'bg-black/40 border-white/[0.08] text-slate-400 hover:text-white hover:border-white/20');
+        });
+      }
       let messageHistory = [];
       try {
         const savedMsgs = localStorage.getItem(MSG_STORAGE_KEY);
@@ -2287,6 +2326,18 @@
       document.getElementById('planner-site-a').addEventListener('change', renderSitePlanner);
       document.getElementById('planner-site-b').addEventListener('change', renderSitePlanner);
 
+      document.querySelectorAll('.antenna-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ant = btn.dataset.antenna;
+          if (!ANTENNA_PRESETS[ant]) return;
+          selectedAntenna = ant;
+          try { localStorage.setItem(ANTENNA_STORAGE_KEY, selectedAntenna); } catch (e) {}
+          renderAntennaSelector();
+          showToast(`Antenna set to ${ANTENNA_PRESETS[ant].label}`);
+        });
+      });
+
+      renderAntennaSelector();
       switchDocSub('diag');
       renderMessagesTab();
       updateFilterButtons();
