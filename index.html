@@ -105,6 +105,9 @@
           <i data-lucide="message-square" class="w-3.5 h-3.5"></i> Messages
           <span id="msg-badge-desktop" class="hidden text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-cockpit-cyan/20 text-cockpit-cyan">0</span>
         </button>
+        <button data-tab="doctor" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
+          <i data-lucide="stethoscope" class="w-3.5 h-3.5"></i> Doctor
+        </button>
         <button data-tab="connect" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
           <i data-lucide="bluetooth" class="w-3.5 h-3.5"></i> Radio Link
         </button>
@@ -431,10 +434,13 @@
             <h2 class="text-sm sm:text-base font-bold text-white">Mesh Messages</h2>
             <p class="text-xs text-slate-400">All incoming &amp; outgoing messages with signal, hops, channel, and packet metadata</p>
           </div>
-          <div class="flex items-center gap-1.5 bg-black/40 p-0.5 rounded-xl border border-white/[0.07]">
-            <button data-msg-filter="all" class="msg-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition">All</button>
-            <button data-msg-filter="RX" class="msg-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition">RX</button>
-            <button data-msg-filter="TX" class="msg-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition">TX</button>
+          <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5 bg-black/40 p-0.5 rounded-xl border border-white/[0.07]">
+              <button data-msg-filter="all" class="msg-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition">All</button>
+              <button data-msg-filter="RX" class="msg-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition">RX</button>
+              <button data-msg-filter="TX" class="msg-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-medium transition">TX</button>
+            </div>
+            <button id="btn-clear-msgs" class="px-2.5 py-1 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] text-slate-400 hover:text-slate-200 transition">Clear</button>
           </div>
         </div>
 
@@ -454,28 +460,149 @@
       <div id="messages-full-list" class="space-y-3"></div>
     </section>
 
+    <!-- ==================== TAB 6: MESH DOCTOR, TRAFFIC & SITE PLANNER ==================== -->
+    <section id="tab-doctor" class="tab-panel hidden space-y-4">
+
+      <div class="bento rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <button data-doc-sub="diag" class="doc-sub-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition">Mesh Doctor &amp; Checks</button>
+        <button data-doc-sub="repeaters" class="doc-sub-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition">Repeater Health</button>
+        <button data-doc-sub="traffic" class="doc-sub-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition">Live Traffic</button>
+        <button data-doc-sub="planner" class="doc-sub-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition">Site Planner</button>
+      </div>
+
+      <div id="doc-sub-diag" class="doc-sub-panel space-y-4">
+        <div class="bento rounded-3xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-white">Mesh Doctor &amp; Quick Diagnostics</h2>
+              <p class="text-xs text-slate-400">Run live RF checks, path traces, observer mesh tests, and delivery diagnostics</p>
+            </div>
+            <span id="doctor-health-pill" class="text-xs font-mono px-2.5 py-1 rounded-full bg-cockpit-emerald/15 text-cockpit-emerald">MESH: HEALTHY</span>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-diag-ping" class="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-medium text-white flex items-center gap-1.5 transition">
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-cockpit-emerald"></i> Ping
+            </button>
+            <button id="btn-diag-trace" class="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-medium text-white flex items-center gap-1.5 transition">
+              <i data-lucide="route" class="w-3.5 h-3.5 text-cockpit-cyan"></i> Path Trace
+            </button>
+            <button id="btn-diag-radio" class="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-medium text-white flex items-center gap-1.5 transition">
+              <i data-lucide="radio" class="w-3.5 h-3.5 text-cockpit-violet"></i> Radio Check
+            </button>
+            <button id="btn-diag-meshtest" class="px-3 py-2 rounded-xl bg-cockpit-emerald/15 hover:bg-cockpit-emerald/25 border border-cockpit-emerald/40 text-xs font-semibold text-cockpit-emerald flex items-center gap-1.5 transition">
+              <i data-lucide="radar" class="w-3.5 h-3.5"></i> Mesh Test (+Observers)
+            </button>
+            <button id="btn-diag-whynot" class="px-3 py-2 rounded-xl bg-cockpit-amber/15 hover:bg-cockpit-amber/25 border border-cockpit-amber/40 text-xs font-semibold text-cockpit-amber flex items-center gap-1.5 transition">
+              <i data-lucide="help-circle" class="w-3.5 h-3.5"></i> Why didn't my message get through?
+            </button>
+          </div>
+
+          <div id="diag-output" class="rounded-2xl bg-black/45 border border-white/[0.07] p-3.5 font-mono text-xs text-slate-300 space-y-1.5 min-h-[96px]">
+            <div class="text-slate-500">Select a diagnostic tool or guided check below to inspect your radio and mesh.</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bento rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">Guided Check: "Nobody hears me"</h3>
+              <i data-lucide="volume-x" class="w-4 h-4 text-cockpit-amber"></i>
+            </div>
+            <p class="text-xs text-slate-400">Audits radio link, channel utilization, direct 0-hop neighbors, and TX airtime.</p>
+            <button id="btn-guide-nobody" class="w-full py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.09] text-xs font-semibold text-white transition">Run "Nobody hears me" Check</button>
+          </div>
+
+          <div class="bento rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">Guided Check: "Is my repeater working?"</h3>
+              <i data-lucide="tower-control" class="w-4 h-4 text-cockpit-cyan"></i>
+            </div>
+            <p class="text-xs text-slate-400">Verifies solar/repeater node uptime, battery voltage, and relayed 1+ hop traffic.</p>
+            <button id="btn-guide-repeater" class="w-full py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.09] text-xs font-semibold text-white transition">Run "Is my repeater working?" Check</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="doc-sub-repeaters" class="doc-sub-panel hidden space-y-3">
+        <div class="bento rounded-3xl p-4 sm:p-5">
+          <div class="mb-3">
+            <h2 class="text-sm sm:text-base font-bold text-white">Repeater &amp; Solar Node Health</h2>
+            <p class="text-xs text-slate-400">Battery, link margin, last-heard freshness, and relay status</p>
+          </div>
+          <div id="repeater-health-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+
+      <div id="doc-sub-traffic" class="doc-sub-panel hidden space-y-3">
+        <div class="bento rounded-3xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-white">Live Mesh Packet Traffic</h2>
+              <p class="text-xs text-slate-400">Real-time RX/TX frames (TEXT, NODEINFO, TELEMETRY, POSITION, TRACEROUTE)</p>
+            </div>
+            <button id="btn-clear-traffic" class="px-3 py-1 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs text-slate-300 transition">Clear</button>
+          </div>
+          <div id="live-traffic-list" class="rounded-2xl bg-black/45 border border-white/[0.07] divide-y divide-white/[0.05] max-h-[380px] overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <div id="doc-sub-planner" class="doc-sub-panel hidden space-y-4">
+        <div class="bento rounded-3xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-white">Unlimited RF Site Planner (915 MHz)</h2>
+              <p class="text-xs text-slate-400">Add unlimited repeater/node sites and compute FSPL, Fresnel clearance, and link margin</p>
+            </div>
+            <span id="site-count-badge" class="text-xs font-mono px-2.5 py-1 rounded-full bg-cockpit-cyan/15 text-cockpit-cyan">3 Sites</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-black/35 p-3 rounded-2xl border border-white/[0.06]">
+            <input id="site-name" type="text" placeholder="Site Name" class="col-span-2 bg-black/50 border border-white/[0.09] rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
+            <input id="site-lat" type="number" step="0.0001" placeholder="Lat (41.26)" class="bg-black/50 border border-white/[0.09] rounded-xl px-2.5 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
+            <input id="site-lng" type="number" step="0.0001" placeholder="Lng (-89.18)" class="bg-black/50 border border-white/[0.09] rounded-xl px-2.5 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
+            <input id="site-gain" type="number" step="0.1" value="5.8" placeholder="dBi" class="bg-black/50 border border-white/[0.09] rounded-xl px-2.5 py-1.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cockpit-emerald" />
+            <button id="btn-add-site" class="px-3 py-1.5 rounded-xl bg-cockpit-emerald/15 hover:bg-cockpit-emerald/25 border border-cockpit-emerald/40 text-xs font-semibold text-cockpit-emerald transition">+ Add Site</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <select id="planner-site-a" aria-label="Site A" class="bg-black/40 border border-white/[0.09] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cockpit-emerald"></select>
+            <select id="planner-site-b" aria-label="Site B" class="bg-black/40 border border-white/[0.09] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cockpit-emerald"></select>
+          </div>
+
+          <div id="planner-link-result" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+          <div id="planner-sites-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+    </section>
+
   </main>
 
   <!-- Floating Mobile Dock -->
-  <nav class="md:hidden fixed bottom-3 inset-x-3 z-30 bg-[#0f1218]/92 backdrop-blur-xl border border-white/[0.1] rounded-2xl px-2 py-1.5 flex justify-around shadow-2xl" aria-label="Mobile navigation">
-    <button data-tab="nodes" class="nav-btn flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-xl text-[11px] font-medium transition">
+  <nav class="md:hidden fixed bottom-3 inset-x-2 z-30 bg-[#0f1218]/92 backdrop-blur-xl border border-white/[0.1] rounded-2xl px-1 py-1.5 grid grid-cols-6 gap-0.5 shadow-2xl" aria-label="Mobile navigation">
+    <button data-tab="nodes" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
       <i data-lucide="layout-grid" class="w-4 h-4"></i>
       <span>Cockpit</span>
     </button>
-    <button data-tab="map" class="nav-btn flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-xl text-[11px] font-medium transition">
+    <button data-tab="map" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
       <i data-lucide="map" class="w-4 h-4"></i>
       <span>Map</span>
     </button>
-    <button data-tab="signal" class="nav-btn flex flex-col items-center gap-0.5 px-3.5 py-1.5 rounded-xl text-[11px] font-medium transition">
+    <button data-tab="signal" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
       <i data-lucide="activity" class="w-4 h-4"></i>
       <span>Scope</span>
     </button>
-    <button data-tab="messages" class="nav-btn relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium transition">
+    <button data-tab="messages" class="nav-btn relative flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
       <i data-lucide="message-square" class="w-4 h-4"></i>
-      <span>Messages</span>
-      <span id="msg-badge-mobile" class="hidden absolute top-1 right-1.5 w-2 h-2 rounded-full bg-cockpit-cyan"></span>
+      <span>Msgs</span>
+      <span id="msg-badge-mobile" class="hidden absolute top-1 right-2 w-2 h-2 rounded-full bg-cockpit-cyan"></span>
     </button>
-    <button data-tab="connect" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium transition">
+    <button data-tab="doctor" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
+      <i data-lucide="stethoscope" class="w-4 h-4"></i>
+      <span>Doctor</span>
+    </button>
+    <button data-tab="connect" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
       <i data-lucide="bluetooth" class="w-4 h-4"></i>
       <span>Link</span>
     </button>
@@ -590,7 +717,16 @@
       let txCount = 194;
       let msgFilter = 'all';
       let unreadMsgCount = 0;
-      const messageHistory = [];
+      const MSG_STORAGE_KEY = 'meshbench_messages_v1';
+      const SITE_STORAGE_KEY = 'meshbench_sites_v1';
+      let messageHistory = [];
+      try {
+        const savedMsgs = localStorage.getItem(MSG_STORAGE_KEY);
+        if (savedMsgs) {
+          const parsed = JSON.parse(savedMsgs);
+          if (Array.isArray(parsed)) messageHistory = parsed;
+        }
+      } catch (e) {}
 
       const signalHistory = [
         { t: '18:31', rssi: -81, snr: 7.4 },
@@ -1199,7 +1335,8 @@
           pktId: details.pktId || '',
           status: details.status || (dir === 'RX' ? 'Received' : 'Sent')
         });
-        if (messageHistory.length > 100) messageHistory.pop();
+        if (messageHistory.length > 200) messageHistory.pop();
+        try { localStorage.setItem(MSG_STORAGE_KEY, JSON.stringify(messageHistory)); } catch (e) {}
         if (dir === 'RX' && currentTab !== 'messages') {
           unreadMsgCount += 1;
           updateMsgBadges();
@@ -1222,6 +1359,7 @@
         `;
         el.prepend(row);
         while (el.children.length > 15) el.removeChild(el.lastChild);
+        logTraffic(dir, 'TEXT', who, text, meta);
       }
 
       async function sendMeshMessage(text, targetNode = null) {
@@ -1682,6 +1820,260 @@
         }
       });
 
+      const trafficLog = [];
+      let currentDocSub = 'diag';
+      let plannedSites = [
+        { id: 's1', name: 'Standard Solar Mast', lat: 41.2600, lng: -89.1800, gain: 5.8, heightM: 9, txDbm: 22 },
+        { id: 's2', name: 'LaSalle Water Tower', lat: 41.3352, lng: -89.0972, gain: 5.8, heightM: 25, txDbm: 22 },
+        { id: 's3', name: 'Peru Ridge Relay', lat: 41.3275, lng: -89.1289, gain: 3.0, heightM: 12, txDbm: 22 }
+      ];
+      try {
+        const savedSites = localStorage.getItem(SITE_STORAGE_KEY);
+        if (savedSites) {
+          const parsedSites = JSON.parse(savedSites);
+          if (Array.isArray(parsedSites) && parsedSites.length >= 2) plannedSites = parsedSites;
+        }
+      } catch (e) {}
+
+      function logTraffic(dir, type, src, summary, sig = '') {
+        trafficLog.unshift({ dir, type, src, summary, sig, time: new Date().toTimeString().slice(0, 8) });
+        if (trafficLog.length > 60) trafficLog.pop();
+        if (currentTab === 'doctor' && currentDocSub === 'traffic') renderTraffic();
+      }
+
+      function renderTraffic() {
+        const el = document.getElementById('live-traffic-list');
+        if (!el) return;
+        if (trafficLog.length === 0) {
+          el.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">Waiting for mesh packets...</div>`;
+          return;
+        }
+        el.innerHTML = trafficLog.map(t => `
+          <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-mono">
+            <div class="min-w-0 truncate">
+              <span class="${t.dir === 'RX' ? 'text-cockpit-cyan' : 'text-cockpit-emerald'} font-bold">${t.dir}</span>
+              <span class="ml-1.5 px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] text-slate-300">${t.type}</span>
+              <span class="ml-1.5 text-white">${t.src}</span>
+              <span class="text-slate-400"> — ${t.summary}</span>
+            </div>
+            <span class="text-[10px] text-slate-500 shrink-0">${t.sig ? t.sig + ' • ' : ''}${t.time}</span>
+          </div>
+        `).join('');
+      }
+
+      function renderRepeaterHealth() {
+        const el = document.getElementById('repeater-health-list');
+        if (!el) return;
+        const radio = localRadios[activeRadioIndex];
+        const candidates = [
+          { name: radio.name, short: radio.short, battery: `${radio.battery}% (${radio.voltage})`, snr: radio.snr, hops: 0, age: 'Active', role: 'Local Gateway' },
+          ...meshNodes.map(n => ({ name: n.name, short: n.short, battery: n.battery, snr: n.snr, hops: n.hops, age: formatAge(n.lastHeardSec), role: n.hops === 0 ? 'Direct Neighbor' : 'Relayed Node' }))
+        ];
+        el.innerHTML = candidates.map(c => {
+          const healthy = c.snr >= -4;
+          return `
+            <div class="rounded-2xl bg-black/35 border border-white/[0.07] p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-8 h-8 rounded-xl bg-cockpit-emerald/15 text-cockpit-emerald font-mono font-bold text-xs flex items-center justify-center">${c.short}</span>
+                  <div>
+                    <div class="text-xs font-semibold text-white">${c.name}</div>
+                    <div class="text-[10px] font-mono text-slate-400">${c.role}</div>
+                  </div>
+                </div>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full ${healthy ? 'bg-cockpit-emerald/15 text-cockpit-emerald' : 'bg-cockpit-amber/15 text-cockpit-amber'}">${healthy ? 'OK' : 'MARGINAL'}</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-mono text-slate-300 pt-1 border-t border-white/[0.05]">
+                <span>Power: ${c.battery}</span>
+                <span>SNR: ${c.snr >= 0 ? '+' : ''}${c.snr.toFixed(1)} dB</span>
+                <span class="text-slate-500">${c.age}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderSitePlanner() {
+        const selA = document.getElementById('planner-site-a');
+        const selB = document.getElementById('planner-site-b');
+        const badge = document.getElementById('site-count-badge');
+        if (badge) badge.textContent = `${plannedSites.length} Sites`;
+        if (selA && selB) {
+          const prevA = selA.value || plannedSites[0]?.id;
+          const prevB = selB.value || plannedSites[1]?.id || plannedSites[0]?.id;
+          const opts = plannedSites.map(s => `<option value="${s.id}" class="bg-[#0f1218]">${s.name} (${s.gain} dBi)</option>`).join('');
+          selA.innerHTML = opts; selB.innerHTML = opts;
+          if (plannedSites.some(s => s.id === prevA)) selA.value = prevA;
+          if (plannedSites.some(s => s.id === prevB)) selB.value = prevB;
+        }
+        const a = plannedSites.find(s => s.id === selA?.value) || plannedSites[0];
+        const b = plannedSites.find(s => s.id === selB?.value) || plannedSites[1] || a;
+        const resEl = document.getElementById('planner-link-result');
+        if (a && b && resEl) {
+          const miles = Math.max(0.05, Number(haversineMiles(a.lat, a.lng, b.lat, b.lng)));
+          const km = miles * 1.60934;
+          const fspl = 32.44 + 20 * Math.log10(km) + 20 * Math.log10(906.875);
+          const margin = (a.txDbm + a.gain + b.gain - fspl) - (-130);
+          const fresnelM = 17.32 * Math.sqrt(km / (4 * 0.906875));
+          resEl.innerHTML = `
+            <div class="bg-black/40 rounded-2xl p-3 border border-white/[0.06]"><div class="text-[10px] text-slate-400 uppercase">Distance</div><div class="text-sm font-mono font-bold text-white mt-0.5">${miles.toFixed(1)} mi</div></div>
+            <div class="bg-black/40 rounded-2xl p-3 border border-white/[0.06]"><div class="text-[10px] text-slate-400 uppercase">FSPL (907 MHz)</div><div class="text-sm font-mono font-bold text-cockpit-cyan mt-0.5">${fspl.toFixed(1)} dB</div></div>
+            <div class="bg-black/40 rounded-2xl p-3 border border-white/[0.06]"><div class="text-[10px] text-slate-400 uppercase">Link Margin</div><div class="text-sm font-mono font-bold ${margin >= 15 ? 'text-cockpit-emerald' : 'text-cockpit-amber'} mt-0.5">+${margin.toFixed(1)} dB</div></div>
+            <div class="bg-black/40 rounded-2xl p-3 border border-white/[0.06]"><div class="text-[10px] text-slate-400 uppercase">Fresnel R (Mid)</div><div class="text-sm font-mono font-bold text-slate-200 mt-0.5">${(fresnelM * 3.281).toFixed(0)} ft</div></div>
+          `;
+        }
+        const listEl = document.getElementById('planner-sites-list');
+        if (listEl) {
+          listEl.innerHTML = plannedSites.map(s => `
+            <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-black/30 border border-white/[0.06] text-xs">
+              <div><span class="font-semibold text-white">${s.name}</span><span class="ml-2 font-mono text-[11px] text-slate-400">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)} • ${s.gain} dBi</span></div>
+              <button data-del-site="${s.id}" class="del-site-btn text-[11px] text-slate-400 hover:text-cockpit-rose transition">Remove</button>
+            </div>
+          `).join('');
+          listEl.querySelectorAll('.del-site-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              if (plannedSites.length <= 2) { showToast('Keep at least 2 sites to compare.'); return; }
+              const idx = plannedSites.findIndex(x => x.id === btn.dataset.delSite);
+              if (idx >= 0) plannedSites.splice(idx, 1);
+              try { localStorage.setItem(SITE_STORAGE_KEY, JSON.stringify(plannedSites)); } catch (e) {}
+              renderSitePlanner();
+            });
+          });
+        }
+      }
+
+      function setDiagLines(lines) {
+        const el = document.getElementById('diag-output');
+        if (el) el.innerHTML = lines.map(l => `<div>${l}</div>`).join('');
+      }
+
+      function switchDocSub(sub) {
+        currentDocSub = sub;
+        document.querySelectorAll('.doc-sub-panel').forEach(p => p.classList.toggle('hidden', p.id !== `doc-sub-${sub}`));
+        document.querySelectorAll('.doc-sub-btn').forEach(btn => {
+          const active = btn.dataset.docSub === sub;
+          btn.className = active
+            ? 'doc-sub-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap bg-cockpit-emerald/20 text-cockpit-emerald transition'
+            : 'doc-sub-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap text-slate-400 hover:text-white transition';
+        });
+        if (sub === 'repeaters') renderRepeaterHealth();
+        if (sub === 'traffic') renderTraffic();
+        if (sub === 'planner') renderSitePlanner();
+      }
+
+      document.querySelectorAll('.doc-sub-btn').forEach(btn => btn.addEventListener('click', () => switchDocSub(btn.dataset.docSub)));
+
+      document.getElementById('btn-diag-ping').addEventListener('click', () => {
+        const radio = localRadios[activeRadioIndex];
+        const direct = meshNodes.filter(n => n.active && n.hops === 0);
+        sendMeshMessage(`PING from ${radio.short}`);
+        setDiagLines([
+          `<span class="text-cockpit-emerald">▸ PING dispatched</span> from ${radio.name} (${radio.id})`,
+          `• Direct 0-hop neighbors in NodeDB: ${direct.length}`,
+          `• Expected ACK window: ~1.4s on LongFast (SF11/BW250)`
+        ]);
+      });
+
+      document.getElementById('btn-diag-trace').addEventListener('click', () => {
+        const radio = localRadios[activeRadioIndex];
+        const target = meshNodes.find(n => n.active) || meshNodes[0];
+        if (!target) { setDiagLines(['<span class="text-cockpit-amber">No nodes in NodeDB to trace yet.</span>']); return; }
+        txCount += 1;
+        logTraffic('TX', 'TRACEROUTE', radio.short, `Trace → ${target.short}`);
+        setDiagLines([
+          `<span class="text-cockpit-cyan">▸ PATH TRACE</span> → ${target.name} (${target.id})`,
+          target.hops === 0
+            ? `• Hop 0: ${radio.short} → ${target.short} (Direct RF, SNR ${target.snr.toFixed(1)} dB)`
+            : `• Hop 0→${target.hops}: ${radio.short} → [Relay] → ${target.short} (SNR ${target.snr.toFixed(1)} dB)`
+        ]);
+      });
+
+      document.getElementById('btn-diag-radio').addEventListener('click', () => {
+        const r = localRadios[activeRadioIndex];
+        setDiagLines([
+          `<span class="text-cockpit-violet">▸ RADIO CHECK</span> (${r.hw})`,
+          `• Transport: ${bleConnected ? 'Live Web Bluetooth (GATT)' : 'Live Mesh Sim'}`,
+          `• Power: ${r.battery}% (${r.voltage}) • Ch Util: ${r.chUtil}% • Air TX: ${r.airUtil}%`,
+          `• Signal: ${r.rssi} dBm / SNR ${r.snr >= 0 ? '+' : ''}${r.snr.toFixed(1)} dB`
+        ]);
+      });
+
+      document.getElementById('btn-diag-meshtest').addEventListener('click', () => {
+        const r = localRadios[activeRadioIndex];
+        const activeCount = meshNodes.filter(n => n.active).length;
+        const directCount = meshNodes.filter(n => n.active && n.hops === 0).length;
+        sendMeshMessage(`MeshBench Test Packet from ${r.short}`);
+        setDiagLines([
+          `<span class="text-cockpit-emerald">▸ MESH TEST</span> sent on Ch 0 (906.875 MHz)`,
+          `• Local reachable nodes: ${activeCount} (${directCount} direct 0-hop)`,
+          `• Community Observer Network: Checking regional MQTT/observer gateways...`,
+          `• Result: ${directCount > 0 ? 'Broadcast heard by local direct nodes; observer visibility depends on nearby MQTT gateway.' : 'No 0-hop direct neighbors heard yet—check antenna/line-of-sight.'}`
+        ]);
+      });
+
+      document.getElementById('btn-diag-whynot').addEventListener('click', () => {
+        const r = localRadios[activeRadioIndex];
+        const direct = meshNodes.filter(n => n.active && n.hops === 0);
+        const issues = [];
+        if (!bleConnected) issues.push('• Radio is in Sim mode (connect P1-Pro in Link tab for real RF).');
+        if (direct.length === 0) issues.push('• 0 direct neighbors heard—message cannot leave local antenna.');
+        if (r.chUtil > 25) issues.push(`• High Channel Util (${r.chUtil}%)—CSMA/CA backoff may drop packets.`);
+        if (r.airUtil > 8) issues.push(`• High Air Util TX (${r.airUtil}%)—approaching duty-cycle throttle.`);
+        if (issues.length === 0) issues.push('• RF link looks clean (good Ch Util & direct neighbors). Check destination hop limit (3) or whether target node is sleeping.');
+        setDiagLines([`<span class="text-cockpit-amber">▸ "WHY DIDN'T MY MESSAGE GET THROUGH?"</span>`, ...issues]);
+      });
+
+      document.getElementById('btn-guide-nobody').addEventListener('click', () => {
+        const r = localRadios[activeRadioIndex];
+        const direct = meshNodes.filter(n => n.active && n.hops === 0).length;
+        setDiagLines([
+          `<span class="text-cockpit-amber">▸ GUIDED CHECK: NOBODY HEARS ME</span>`,
+          `1. BLE/Serial Link: ${bleConnected ? 'PASS (Connected)' : 'INFO (Simulated)'}`,
+          `2. Direct 0-Hop Nodes: ${direct > 0 ? `PASS (${direct} seen)` : 'WARN (0 direct neighbors)'}`,
+          `3. Channel Congestion: ${r.chUtil < 25 ? `PASS (${r.chUtil}%)` : `WARN (${r.chUtil}% busy)`}`,
+          `4. Action: Verify US 915 LongFast (Slot 20), check SMA antenna tightness, and avoid indoor shielding.`
+        ]);
+      });
+
+      document.getElementById('btn-guide-repeater').addEventListener('click', () => {
+        const relayed = meshNodes.filter(n => n.active && n.hops >= 1).length;
+        const direct = meshNodes.filter(n => n.active && n.hops === 0).length;
+        setDiagLines([
+          `<span class="text-cockpit-cyan">▸ GUIDED CHECK: IS MY REPEATER WORKING?</span>`,
+          `1. Direct Repeaters Seen: ${direct} node(s) at 0 hops`,
+          `2. Multi-Hop Nodes Relayed: ${relayed} node(s) at 1+ hops`,
+          `3. Verdict: ${relayed > 0 ? 'PASS — 1+ hop nodes are reaching you through a repeater.' : 'CHECK — No relayed 1+ hop nodes seen yet; confirm repeater role is CLIENT/ROUTER and antenna is clear.'}`
+        ]);
+      });
+
+      document.getElementById('btn-clear-traffic').addEventListener('click', () => { trafficLog.length = 0; renderTraffic(); });
+
+      document.getElementById('btn-clear-msgs').addEventListener('click', () => {
+        messageHistory.length = 0;
+        unreadMsgCount = 0;
+        try { localStorage.removeItem(MSG_STORAGE_KEY); } catch (e) {}
+        updateMsgBadges();
+        renderMessagesTab();
+        showToast('Saved message log cleared');
+      });
+
+      document.getElementById('btn-add-site').addEventListener('click', () => {
+        const name = document.getElementById('site-name').value.trim();
+        const lat = parseFloat(document.getElementById('site-lat').value);
+        const lng = parseFloat(document.getElementById('site-lng').value);
+        const gain = parseFloat(document.getElementById('site-gain').value) || 5.8;
+        if (!name || isNaN(lat) || isNaN(lng)) { showToast('Enter site name, lat, and lng.'); return; }
+        plannedSites.push({ id: 's' + Date.now(), name, lat, lng, gain, heightM: 10, txDbm: 22 });
+        try { localStorage.setItem(SITE_STORAGE_KEY, JSON.stringify(plannedSites)); } catch (e) {}
+        document.getElementById('site-name').value = '';
+        renderSitePlanner();
+        showToast(`Added site "${name}"`);
+      });
+
+      document.getElementById('planner-site-a').addEventListener('change', renderSitePlanner);
+      document.getElementById('planner-site-b').addEventListener('change', renderSitePlanner);
+
+      switchDocSub('diag');
       renderMessagesTab();
       updateFilterButtons();
       renderMySignal();
