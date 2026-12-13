@@ -1431,9 +1431,13 @@
         bleDevice = device;
         device.addEventListener('gattserverdisconnected', () => {
           bleConnected = false;
-          document.getElementById('conn-label').textContent = 'BLE • SIM';
+          localRadios[activeRadioIndex].lastConn = 'Cached';
+          document.getElementById('conn-label').textContent = 'BLE • OFFLINE';
+          document.getElementById('conn-label').className = 'text-slate-300';
           document.getElementById('btn-ble-disconnect').classList.add('hidden');
-          setBleLog('BLE disconnected — fell back to Live Mesh Sim.', true);
+          renderMySignal();
+          renderRecentConnected();
+          setBleLog('BLE disconnected — showing last cached radio data.', true);
           showToast('BLE disconnected');
         });
 
@@ -1451,7 +1455,7 @@
         bleConnected = true;
         localRadios[activeRadioIndex].lastConn = 'Connected';
         renderRecentConnected();
-        document.getElementById('conn-label').textContent = 'BLE • CONNECTED';
+        document.getElementById('conn-label').textContent = 'BLE • CONNECTED'; document.getElementById('conn-label').className = 'text-cockpit-emerald';
         document.getElementById('btn-ble-disconnect').classList.remove('hidden');
 
         meshNodes.length = 0;
@@ -1818,8 +1822,8 @@
       document.getElementById('btn-connect-ble').addEventListener('click', async () => {
         try {
           if (!navigator.bluetooth) {
-            setBleLog('Web Bluetooth not supported in this browser — using Live Mesh Sim.', true);
-            showToast('Web Bluetooth unavailable here — using Live Mesh Sim.');
+            setBleLog('Web Bluetooth not supported in this browser — showing cached data.', true);
+            showToast('Web Bluetooth unavailable here — showing cached data.');
             return;
           }
           setBleLog('Opening Bluetooth device picker...');
@@ -1848,14 +1852,18 @@
       document.getElementById('btn-ble-disconnect').addEventListener('click', () => {
         if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
         bleConnected = false;
+        localRadios[activeRadioIndex].lastConn = 'Cached';
         document.getElementById('btn-ble-disconnect').classList.add('hidden');
-        document.getElementById('conn-label').textContent = 'BLE • LIVE';
-        setBleLog('Disconnected — Live Mesh Sim active.');
+        document.getElementById('conn-label').textContent = 'BLE • OFFLINE';
+        document.getElementById('conn-label').className = 'text-slate-300';
+        renderMySignal();
+        renderRecentConnected();
+        setBleLog('Disconnected — showing last cached radio data.');
       });
 
       document.getElementById('btn-connect-usb').addEventListener('click', async () => {
         try {
-          if (!navigator.serial) { showToast('Web Serial unavailable here — using Live Mesh Sim.'); return; }
+          if (!navigator.serial) { showToast('Web Serial unavailable here — showing cached data.'); return; }
           await navigator.serial.requestPort();
           document.getElementById('conn-label').textContent = 'USB • READY';
           showToast('USB Serial port selected');
@@ -2064,7 +2072,7 @@
         const r = localRadios[activeRadioIndex];
         setDiagLines([
           `<span class="text-cockpit-violet">▸ RADIO CHECK</span> (${r.hw})`,
-          `• Transport: ${bleConnected ? 'Live Web Bluetooth (GATT)' : 'Live Mesh Sim'}`,
+          `• Transport: ${bleConnected ? 'Live Web Bluetooth (GATT)' : 'Cached Offline'}`,
           `• Power: ${r.battery}% (${r.voltage}) • Ch Util: ${r.chUtil}% • Air TX: ${r.airUtil}%`,
           `• Signal: ${r.rssi} dBm / SNR ${r.snr >= 0 ? '+' : ''}${r.snr.toFixed(1)} dB`
         ]);
@@ -2087,7 +2095,7 @@
         const r = localRadios[activeRadioIndex];
         const direct = meshNodes.filter(n => n.active && n.hops === 0);
         const issues = [];
-        if (!bleConnected) issues.push('• Radio is in Sim mode (connect P1-Pro in Link tab for real RF).');
+        if (!bleConnected) issues.push('• Radio is offline (connect P1-Pro in Link tab for real RF).');
         if (direct.length === 0) issues.push('• 0 direct neighbors heard—message cannot leave local antenna.');
         if (r.chUtil > 25) issues.push(`• High Channel Util (${r.chUtil}%)—CSMA/CA backoff may drop packets.`);
         if (r.airUtil > 8) issues.push(`• High Air Util TX (${r.airUtil}%)—approaching duty-cycle throttle.`);
@@ -2100,7 +2108,7 @@
         const direct = meshNodes.filter(n => n.active && n.hops === 0).length;
         setDiagLines([
           `<span class="text-cockpit-amber">▸ GUIDED CHECK: NOBODY HEARS ME</span>`,
-          `1. BLE/Serial Link: ${bleConnected ? 'PASS (Connected)' : 'INFO (Simulated)'}`,
+          `1. BLE/Serial Link: ${bleConnected ? 'PASS (Connected)' : 'OFFLINE (Cached)'}`,
           `2. Direct 0-Hop Nodes: ${direct > 0 ? `PASS (${direct} seen)` : 'WARN (0 direct neighbors)'}`,
           `3. Channel Congestion: ${r.chUtil < 25 ? `PASS (${r.chUtil}%)` : `WARN (${r.chUtil}% busy)`}`,
           `4. Action: Verify US 915 LongFast (Slot 20), check SMA antenna tightness, and avoid indoor shielding.`
