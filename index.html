@@ -798,7 +798,7 @@
 
       function renderMySignal() {
         const radio = localRadios[activeRadioIndex];
-        const sig = signalLevel(radio.rssi, radio.snr);
+        const sig = signalLevel(radio.rssi, radio.rssi != null ? radio.snr : null);
         document.getElementById('header-node-sub').textContent = `${radio.short} • US 915 MHz • LongFast`;
         document.getElementById('my-node-short').textContent = radio.short;
         document.getElementById('my-node-name').textContent = radio.name;
@@ -808,7 +808,7 @@
         rssiEl.textContent = radio.rssi != null ? radio.rssi : '—';
         rssiEl.className = `text-xl font-bold font-mono tabular-nums leading-none ${radio.rssi != null ? sig.color : 'text-white'}`;
         const snrEl = document.getElementById('my-snr');
-        snrEl.textContent = radio.rssi != null ? `${radio.snr >= 0 ? '+' : ''}${radio.snr.toFixed(1)} dB` : 'Connect BLE';
+        snrEl.textContent = radio.rssi != null ? `${radio.snr >= 0 ? '+' : ''}${radio.snr.toFixed(1)} dB` : (bleConnected ? 'Listening…' : 'Connect BLE');
         snrEl.className = `font-mono font-semibold tabular-nums ${radio.rssi != null ? sig.color : 'text-slate-400'}`;
         document.getElementById('my-ch-util').textContent = `${(radio.chUtil || 0).toFixed(1)}%`;
         document.getElementById('my-air-util').textContent = `${(radio.airUtil || 0).toFixed(1)}%`;
@@ -1168,6 +1168,11 @@
               if (rxRssi) radio.rssi = (rxRssi.val | 0);
               if (rxSnr) radio.snr = Number(rxSnr.f32.toFixed(1));
               rxCount += 1;
+              if (radio.rssi != null) {
+                signalHistory.push({ t: new Date().toTimeString().slice(0, 5), rssi: radio.rssi, snr: radio.snr });
+                if (signalHistory.length > 24) signalHistory.shift();
+                updateChart();
+              }
               renderMySignal();
               if (sender) {
                 if (rxRssi) sender.rssi = (rxRssi.val | 0);
@@ -1444,6 +1449,8 @@
         bleChars.fromNum.addEventListener('characteristicvaluechanged', () => drainFromRadio());
 
         bleConnected = true;
+        localRadios[activeRadioIndex].lastConn = 'Connected';
+        renderRecentConnected();
         document.getElementById('conn-label').textContent = 'BLE • CONNECTED';
         document.getElementById('btn-ble-disconnect').classList.remove('hidden');
 
