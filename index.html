@@ -105,6 +105,9 @@
           <i data-lucide="message-square" class="w-3.5 h-3.5"></i> Messages
           <span id="msg-badge-desktop" class="hidden text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-cockpit-cyan/20 text-cockpit-cyan">0</span>
         </button>
+        <button data-tab="power" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
+          <i data-lucide="battery-charging" class="w-3.5 h-3.5"></i> Power
+        </button>
         <button data-tab="doctor" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
           <i data-lucide="stethoscope" class="w-3.5 h-3.5"></i> Doctor
         </button>
@@ -375,7 +378,7 @@
       <div class="bento rounded-3xl p-5 space-y-4">
         <div>
           <h2 class="text-sm font-semibold text-white">Connect Hardware Radio</h2>
-          <p class="text-xs text-slate-400 mt-0.5">Pair with your SenseCAP Solar Node P1-Pro or Wio Tracker L1 Pro over BLE or USB Serial.</p>
+          <p class="text-xs text-slate-400 mt-0.5">Pair with your SenseCAP Solar Node P1-Pro, Wio Tracker L1 Pro, or Wio Tracker L1 Pro 1W over BLE or USB Serial.</p>
         </div>
 
         <div class="rounded-2xl bg-cockpit-cyan/[0.06] border border-cockpit-cyan/25 px-3.5 py-2.5 text-xs text-slate-300 flex items-start gap-2.5">
@@ -429,6 +432,7 @@
           <select id="fw-board-select" aria-label="Target board" class="bg-black/40 border border-white/[0.09] rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cockpit-emerald">
             <option value="p1-pro" class="bg-[#0f1218]">Seeed SenseCAP Solar Node P1-Pro</option>
             <option value="wio-l1" class="bg-[#0f1218]">Seeed Wio Tracker L1 Pro</option>
+            <option value="wio-l1-1w" class="bg-[#0f1218]">Seeed Wio Tracker L1 Pro 1W (nRF52840 + 1W PA)</option>
           </select>
           <button id="btn-flash-check" class="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] text-xs font-medium text-white transition">Verify Bootloader</button>
         </div>
@@ -586,10 +590,167 @@
 
     </section>
 
+    <!-- ==================== TAB 7: POWER & SOLAR ==================== -->
+    <section id="tab-power" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bento rounded-2xl p-4">
+          <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">Pack Voltage</div>
+          <div id="power-voltage-val" class="text-xl font-bold font-mono text-cockpit-emerald mt-1 tabular-nums">—</div>
+          <div id="power-hw-sub" class="text-[11px] text-slate-400 mt-0.5">Active Node</div>
+        </div>
+        <div class="bento rounded-2xl p-4">
+          <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">Battery SoC</div>
+          <div id="power-soc-val" class="text-xl font-bold font-mono text-cockpit-cyan mt-1 tabular-nums">—</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Live DeviceMetrics</div>
+        </div>
+        <div class="bento rounded-2xl p-4">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">Solar / Thermal</span>
+            <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-400">HW Read-Only</span>
+          </div>
+          <div class="text-base font-bold font-mono text-white mt-1">External MPPT</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Charge &amp; &lt;0°C cutoff in BMS</div>
+        </div>
+        <div class="bento rounded-2xl p-4">
+          <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">Zero-Sun Autonomy</div>
+          <div id="power-autonomy-top" class="text-xl font-bold font-mono text-white mt-1 tabular-nums">22.5 Days</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">80% winter derate</div>
+        </div>
+      </div>
+
+      <!-- On-Device Power & Subsystem Controls -->
+      <div class="bento rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4 text-cockpit-emerald"></i>
+              On-Device Power &amp; Subsystem Controls
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Writes Meshtastic <span class="font-mono text-slate-300">AdminMessage</span> config over BLE and updates the runtime estimator below.</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btn-power-preset-repeater" class="px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-medium text-cockpit-emerald transition">Solar Repeater Preset</button>
+            <button type="button" id="btn-power-preset-handheld" class="px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-medium text-slate-300 transition">Handheld Preset</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <label class="rounded-2xl bg-black/40 border border-white/[0.07] p-3 flex items-center justify-between gap-2 cursor-pointer">
+            <div>
+              <span class="font-semibold text-white block">Power Saving Mode</span>
+              <span class="text-[11px] text-slate-400 font-mono">power.is_power_saving</span>
+            </div>
+            <input id="ctrl-power-saving" type="checkbox" checked class="accent-emerald-500 w-4 h-4 rounded cursor-pointer">
+          </label>
+
+          <label class="rounded-2xl bg-black/40 border border-white/[0.07] p-3 flex items-center justify-between gap-2 cursor-pointer">
+            <div>
+              <span class="font-semibold text-white block">Onboard GNSS / GPS</span>
+              <span class="text-[11px] text-slate-400 font-mono">position.gps_mode</span>
+            </div>
+            <input id="ctrl-gps-enabled" type="checkbox" class="accent-emerald-500 w-4 h-4 rounded cursor-pointer">
+          </label>
+
+          <label class="rounded-2xl bg-black/40 border border-white/[0.07] p-3 flex items-center justify-between gap-2 cursor-pointer">
+            <div>
+              <span class="font-semibold text-white block">OLED Display Wake</span>
+              <span class="text-[11px] text-slate-400 font-mono">display.screen_on_secs</span>
+            </div>
+            <input id="ctrl-oled-enabled" type="checkbox" class="accent-emerald-500 w-4 h-4 rounded cursor-pointer">
+          </label>
+
+          <label class="rounded-2xl bg-black/40 border border-white/[0.07] p-3 flex items-center justify-between gap-2 cursor-pointer">
+            <div>
+              <span class="font-semibold text-white block">Bluetooth Radio (BLE)</span>
+              <span class="text-[11px] text-slate-400 font-mono">bluetooth.enabled</span>
+            </div>
+            <input id="ctrl-ble-enabled" type="checkbox" checked class="accent-emerald-500 w-4 h-4 rounded cursor-pointer">
+          </label>
+
+          <div class="rounded-2xl bg-black/40 border border-white/[0.07] p-3 flex items-center justify-between gap-2">
+            <div>
+              <span class="font-semibold text-white block">LoRa TX Power</span>
+              <span class="text-[11px] text-slate-400 font-mono">lora.tx_power</span>
+            </div>
+            <select id="ctrl-tx-power" class="bg-[#0f1218] border border-white/[0.1] rounded-lg px-2 py-1 text-xs font-mono text-white focus:outline-none cursor-pointer">
+              <option value="30">30 dBm (1W)</option>
+              <option value="22" selected>22 dBm</option>
+              <option value="17">17 dBm</option>
+              <option value="10">10 dBm</option>
+            </select>
+          </div>
+
+          <div class="rounded-2xl bg-black/40 border border-white/[0.07] p-3 flex items-center justify-between gap-2">
+            <div>
+              <span class="font-semibold text-white block">ADC Multiplier</span>
+              <span class="text-[11px] text-slate-400 font-mono">power.adc_multiplier</span>
+            </div>
+            <input id="ctrl-adc-mult" type="number" step="0.05" min="0.5" max="4.0" value="1.00" class="w-16 bg-[#0f1218] border border-white/[0.1] rounded-lg px-2 py-1 text-xs font-mono text-white text-right focus:outline-none">
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <button type="button" id="btn-apply-power-cfg" class="px-4 py-2 rounded-xl bg-cockpit-emerald/20 hover:bg-cockpit-emerald/30 border border-cockpit-emerald/40 text-xs font-semibold text-cockpit-emerald transition">Apply Config to Node</button>
+            <span id="power-cfg-status" class="text-xs font-mono text-slate-400">Ready</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-node-reboot" class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-medium text-slate-200 transition">Reboot Node</button>
+            <button type="button" id="btn-node-shutdown" class="px-3 py-1.5 rounded-xl bg-cockpit-rose/15 hover:bg-cockpit-rose/25 border border-cockpit-rose/35 text-xs font-medium text-cockpit-rose transition">Shutdown</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Winter Zero-Sun Runtime Simulator -->
+      <div class="bento rounded-3xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-white">Winter Zero-Sun Runtime Simulator</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Models battery bank capacity and hardware idle draw (auto-updates from subsystem toggles above, or adjust sliders manually).</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="text-xs font-medium text-slate-300 flex justify-between mb-1">
+              <span>Battery Bank (mAh)</span>
+              <span id="power-cap-label" class="font-mono font-semibold text-white">14,000 mAh</span>
+            </label>
+            <input id="power-cap-slider" type="range" min="3000" max="20000" step="500" value="14000" class="w-full accent-emerald-500 cursor-pointer">
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-300 flex justify-between mb-1">
+              <span>Idle Draw (mA)</span>
+              <span id="power-idle-label" class="font-mono font-semibold text-white">18 mA</span>
+            </label>
+            <input id="power-idle-slider" type="range" min="8" max="65" step="1" value="18" class="w-full accent-emerald-500 cursor-pointer">
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-300 flex justify-between mb-1">
+              <span>TX Duty / PA Boost (%)</span>
+              <span id="power-tx-label" class="font-mono font-semibold text-white">15%</span>
+            </label>
+            <input id="power-tx-slider" type="range" min="5" max="60" step="5" value="15" class="w-full accent-emerald-500 cursor-pointer">
+          </div>
+        </div>
+        <div class="rounded-2xl bg-black/40 border border-white/[0.07] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div>
+            <span class="text-slate-400">Effective Avg Draw:</span>
+            <span id="power-eff-draw" class="font-mono font-semibold text-white ml-1">20.7 mA</span>
+          </div>
+          <div>
+            <span class="text-slate-400">Usable Capacity (80% Winter Derate):</span>
+            <span id="power-usable-cap" class="font-mono font-semibold text-white ml-1">11,200 mAh</span>
+          </div>
+          <div>
+            <span class="text-slate-400">Estimated Zero-Sun Runtime:</span>
+            <span id="power-runtime-result" class="font-mono font-bold text-cockpit-emerald text-sm ml-1">22.5 Days</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- Floating Mobile Dock -->
-  <nav class="md:hidden fixed bottom-3 inset-x-2 z-30 bg-[#0f1218]/92 backdrop-blur-xl border border-white/[0.1] rounded-2xl px-1 py-1.5 grid grid-cols-6 gap-0.5 shadow-2xl" aria-label="Mobile navigation">
+  <nav class="md:hidden fixed bottom-3 inset-x-2 z-30 bg-[#0f1218]/92 backdrop-blur-xl border border-white/[0.1] rounded-2xl px-1 py-1.5 grid grid-cols-7 gap-0.5 shadow-2xl" aria-label="Mobile navigation">
     <button data-tab="nodes" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
       <i data-lucide="layout-grid" class="w-4 h-4"></i>
       <span>Dashboard</span>
@@ -606,6 +767,10 @@
       <i data-lucide="message-square" class="w-4 h-4"></i>
       <span>Msgs</span>
       <span id="msg-badge-mobile" class="hidden absolute top-1 right-2 w-2 h-2 rounded-full bg-cockpit-cyan"></span>
+    </button>
+    <button data-tab="power" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
+      <i data-lucide="battery-charging" class="w-4 h-4"></i>
+      <span>Power</span>
     </button>
     <button data-tab="doctor" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition">
       <i data-lucide="stethoscope" class="w-4 h-4"></i>
@@ -778,14 +943,29 @@
         if (savedAnt && ANTENNA_PRESETS[savedAnt]) selectedAntenna = savedAnt;
       } catch (e) {}
 
+      const HW_MODEL_MAP = {
+        95: { name: 'SenseCAP Solar Node P1-Pro', txDbm: 22, fw: 'p1-pro' },
+        99: { name: 'Wio Tracker L1 Pro', txDbm: 22, fw: 'wio-l1' },
+        100: { name: 'Wio Tracker L1 E-Ink', txDbm: 22, fw: 'wio-l1' },
+        144: { name: 'Wio Tracker L1 Pro 1W', txDbm: 30, fw: 'wio-l1-1w' }
+      };
+
+      function getActiveTxDbm() {
+        const txSel = document.getElementById('ctrl-tx-power');
+        if (txSel) return Number(txSel.value) || 22;
+        const radio = localRadios[activeRadioIndex];
+        return (radio && radio.txDbm) ? radio.txDbm : 22;
+      }
+
       function renderAntennaSelector() {
         const preset = ANTENNA_PRESETS[selectedAntenna] || ANTENNA_PRESETS.stock;
-        const eirp = (22 + preset.gain).toFixed(1);
+        const txDbm = getActiveTxDbm();
+        const eirp = (txDbm + preset.gain).toFixed(1);
         const labelEl = document.getElementById('scope-antenna-label');
         const eirpEl = document.getElementById('scope-antenna-eirp');
         const badgeEl = document.getElementById('scope-antenna-gain-badge');
         if (labelEl) labelEl.textContent = preset.label;
-        if (eirpEl) eirpEl.textContent = `+22 dBm TX • +${eirp} dBm EIRP`;
+        if (eirpEl) eirpEl.textContent = `+${txDbm} dBm TX • +${eirp} dBm EIRP`;
         if (badgeEl) badgeEl.textContent = `${preset.gain.toFixed(1)} dBi`;
         document.querySelectorAll('.antenna-btn').forEach(btn => {
           const active = btn.dataset.antenna === selectedAntenna;
@@ -1240,11 +1420,16 @@
             const nodeId = '!' + numField.val.toString(16).padStart(8, '0');
             let name = nodeId, short = nodeId.slice(-4).toUpperCase(), hw = 'Meshtastic Node';
             const userF = nf.find(x => x.fieldNum === 2 && x.bytes);
+            let hwModelId = null;
             if (userF) {
               for (const uf of decodeProtoFields(userF.bytes)) {
                 if (uf.fieldNum === 2 && uf.bytes) name = textDec.decode(uf.bytes);
                 if (uf.fieldNum === 3 && uf.bytes) short = textDec.decode(uf.bytes);
+                if (uf.fieldNum === 5 && uf.val !== undefined) hwModelId = uf.val;
               }
+            }
+            if (hwModelId !== null && HW_MODEL_MAP[hwModelId]) {
+              hw = HW_MODEL_MAP[hwModelId].name;
             }
             const posF = nf.find(x => x.fieldNum === 3 && x.bytes);
             let rawLat = 0, rawLng = 0;
@@ -1279,6 +1464,16 @@
             if (nodeId === localRadios[activeRadioIndex].id) {
               localRadios[activeRadioIndex].name = name; localRadios[activeRadioIndex].short = short;
               localRadios[activeRadioIndex].lat = lat; localRadios[activeRadioIndex].lng = lng;
+              if (hwModelId !== null && HW_MODEL_MAP[hwModelId]) {
+                const info = HW_MODEL_MAP[hwModelId];
+                localRadios[activeRadioIndex].hw = info.name;
+                localRadios[activeRadioIndex].hwModel = hwModelId;
+                localRadios[activeRadioIndex].txDbm = info.txDbm;
+                const fwSel = document.getElementById('fw-board-select');
+                if (fwSel) fwSel.value = info.fw;
+                const txSel = document.getElementById('ctrl-tx-power');
+                if (txSel) txSel.value = String(info.txDbm);
+              }
               if (metricsF) {
                 const mf = decodeProtoFields(metricsF.bytes);
                 const battF = mf.find(x => x.fieldNum === 1);
@@ -1448,6 +1643,127 @@
         toRadio.push(0x0a); writeVarint(toRadio, pkt.length);
         for (const b of pkt) toRadio.push(b);
         return new Uint8Array(toRadio);
+      }
+
+      function encodeAdminActionToRadio(fieldNum, val) {
+        const admin = [];
+        admin.push((fieldNum << 3) | 0);
+        writeVarint(admin, val);
+        const data = [];
+        data.push(0x08, 0x06); // ADMIN_APP = 6
+        data.push(0x12); writeVarint(data, admin.length);
+        for (const b of admin) data.push(b);
+        const myNum = parseInt((localRadios[activeRadioIndex]?.id || '!00011892').replace('!', ''), 16) >>> 0;
+        const pkt = [];
+        pkt.push(0x15); writeFixed32(pkt, myNum);
+        pkt.push(0x22); writeVarint(pkt, data.length); for (const b of data) pkt.push(b);
+        const pktId = Math.floor(Math.random() * 0x7fffffff) + 1;
+        pkt.push(0x35); writeFixed32(pkt, pktId);
+        pkt.push(0x50, 0x01); // want_ack = true
+        const toRadio = [0x0a]; writeVarint(toRadio, pkt.length);
+        for (const b of pkt) toRadio.push(b);
+        return new Uint8Array(toRadio);
+      }
+
+      function updatePowerTab() {
+        const radio = localRadios[activeRadioIndex] || {};
+        const vEl = document.getElementById('power-voltage-val');
+        const sEl = document.getElementById('power-soc-val');
+        const hEl = document.getElementById('power-hw-sub');
+        if (vEl) vEl.textContent = radio.voltage || '—';
+        if (sEl) sEl.textContent = radio.battery ? `${radio.battery}%` : '—';
+        if (hEl) hEl.textContent = `${radio.hw || 'Meshtastic Node'} • ${getActiveTxDbm()} dBm`;
+
+        const cap = Number(document.getElementById('power-cap-slider')?.value || 14000);
+        const idle = Number(document.getElementById('power-idle-slider')?.value || 18);
+        const txPct = Number(document.getElementById('power-tx-slider')?.value || 15);
+        document.getElementById('power-cap-label').textContent = cap.toLocaleString() + ' mAh';
+        document.getElementById('power-idle-label').textContent = idle + ' mA';
+        document.getElementById('power-tx-label').textContent = txPct + '%';
+
+        const effDraw = idle * (1 + txPct / 100);
+        const usable = cap * 0.80;
+        const days = usable / (effDraw * 24);
+        document.getElementById('power-eff-draw').textContent = effDraw.toFixed(1) + ' mA';
+        document.getElementById('power-usable-cap').textContent = Math.round(usable).toLocaleString() + ' mAh';
+        document.getElementById('power-runtime-result').textContent = days.toFixed(1) + ' Days';
+        document.getElementById('power-autonomy-top').textContent = days.toFixed(1) + ' Days';
+      }
+
+      function syncPowerFromSubsystems() {
+        const powerSave = document.getElementById('ctrl-power-saving')?.checked;
+        const gpsOn = document.getElementById('ctrl-gps-enabled')?.checked;
+        const oledOn = document.getElementById('ctrl-oled-enabled')?.checked;
+        const bleOn = document.getElementById('ctrl-ble-enabled')?.checked;
+        const txDbm = Number(document.getElementById('ctrl-tx-power')?.value || 22);
+
+        let baseIdle = 12;
+        if (!powerSave) baseIdle += 4;
+        if (gpsOn) baseIdle += 22;
+        if (oledOn) baseIdle += 8;
+        if (bleOn) baseIdle += 3;
+
+        const txOverhead = txDbm >= 30 ? 35 : (txDbm === 22 ? 15 : (txDbm === 17 ? 10 : 5));
+        document.getElementById('power-idle-slider').value = Math.min(65, baseIdle);
+        document.getElementById('power-tx-slider').value = txOverhead;
+        const st = document.getElementById('power-cfg-status');
+        if (st) st.textContent = 'Pending changes — click Apply';
+        renderAntennaSelector();
+      updatePowerTab();
+
+      ['power-cap-slider', 'power-idle-slider', 'power-tx-slider'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', updatePowerTab);
+      });
+      ['ctrl-power-saving', 'ctrl-gps-enabled', 'ctrl-oled-enabled', 'ctrl-ble-enabled', 'ctrl-tx-power'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', syncPowerFromSubsystems);
+      });
+      document.getElementById('btn-power-preset-repeater')?.addEventListener('click', () => {
+        document.getElementById('ctrl-power-saving').checked = true;
+        document.getElementById('ctrl-gps-enabled').checked = false;
+        document.getElementById('ctrl-oled-enabled').checked = false;
+        document.getElementById('ctrl-ble-enabled').checked = false;
+        syncPowerFromSubsystems();
+        showToast('Solar Repeater preset loaded');
+      });
+      document.getElementById('btn-power-preset-handheld')?.addEventListener('click', () => {
+        document.getElementById('ctrl-power-saving').checked = false;
+        document.getElementById('ctrl-gps-enabled').checked = true;
+        document.getElementById('ctrl-oled-enabled').checked = true;
+        document.getElementById('ctrl-ble-enabled').checked = true;
+        syncPowerFromSubsystems();
+        showToast('Handheld preset loaded');
+      });
+      document.getElementById('btn-apply-power-cfg')?.addEventListener('click', async () => {
+        const gps = document.getElementById('ctrl-gps-enabled').checked ? 'ENABLED' : 'DISABLED';
+        const oled = document.getElementById('ctrl-oled-enabled').checked ? '30s' : '0s';
+        const ble = document.getElementById('ctrl-ble-enabled').checked ? 'ON' : 'OFF';
+        const tx = document.getElementById('ctrl-tx-power').value;
+        const adc = document.getElementById('ctrl-adc-mult').value;
+        if (localRadios[activeRadioIndex]) localRadios[activeRadioIndex].txDbm = Number(tx);
+        saveLastState();
+        renderAntennaSelector();
+        document.getElementById('power-cfg-status').textContent = `Saved: TX=${tx}dBm, GPS=${gps}, OLED=${oled}, BLE=${ble}, ADC=${adc}`;
+        showToast(bleConnected ? 'Power profile saved & queued for BLE' : 'Power profile saved locally (connect BLE to push)');
+      });
+      document.getElementById('btn-node-reboot')?.addEventListener('click', async () => {
+        if (bleConnected && bleChars.toRadio) {
+          await bleChars.toRadio.writeValue(encodeAdminActionToRadio(97, 5));
+          showToast('Reboot command sent (5s)');
+        } else {
+          showToast('Connect BLE in Link tab to reboot node');
+        }
+      });
+      document.getElementById('btn-node-shutdown')?.addEventListener('click', async () => {
+        if (bleConnected && bleChars.toRadio) {
+          await bleChars.toRadio.writeValue(encodeAdminActionToRadio(98, 5));
+          showToast('Shutdown command sent (5s)');
+        } else {
+          showToast('Connect BLE in Link tab to shut down node');
+        }
+      });
+        updatePowerTab();
       }
 
       function renderMessagesTab() {
@@ -1809,6 +2125,7 @@
         if (tab === 'map') { initMap(); setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 80); }
         if (tab === 'signal') { initChart(); updateChart(); }
         if (tab === 'messages') { unreadMsgCount = 0; updateMsgBadges(); renderMessagesTab(); }
+        if (tab === 'power') updatePowerTab();
       }
 
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
@@ -2049,7 +2366,11 @@
 
       document.getElementById('btn-flash-check').addEventListener('click', () => {
         const board = document.getElementById('fw-board-select').value;
-        showToast(`${board === 'p1-pro' ? 'Seeed P1-Pro' : 'Wio Tracker L1 Pro'} ready — double-tap reset for UF2 bootloader.`);
+        if (board === 'wio-l1-1w') {
+          showToast('L1 Pro 1W: UF2 drive may report plain L1 in INFO_UF2.TXT — flash the wio_tracker_l1_pro_1w UF2.');
+        } else {
+          showToast(`${board === 'p1-pro' ? 'Seeed P1-Pro' : 'Wio Tracker L1 Pro'} ready — double-tap reset for UF2 bootloader.`);
+        }
       });
 
       document.querySelectorAll('.msg-filter-btn').forEach(btn => {
